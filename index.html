@@ -1,123 +1,2530 @@
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Velvet Reel — Cozy Cinema Rarity Trivia</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet" />
 
-  - name: Setup Python
-    uses: actions/setup-python@v5
-    with:
-      python-version: "3.11"
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            velvet: {
+              950: '#120c0e',
+              900: '#1c1215',
+              800: '#271a1e',
+              700: '#36242a',
+            },
+            marquee: {
+              300: '#f5d58e',
+              400: '#ecc46e',
+              500: '#e6b85c',
+              600: '#c79333',
+            },
+            curtain: {
+              400: '#c9384e',
+              500: '#a8263a',
+              600: '#8c1d2e',
+              700: '#631320',
+            },
+            ticket: {
+              100: '#f7eedc',
+              200: '#e5d6bc',
+              300: '#b9a68b',
+            }
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
 
-  - name: Build movies.json from official IMDb datasets (>= 1,000 votes)
-    run: |
-      python3 - << 'EOF'
-      import csv
-      import gzip
-      import json
-      import os
-      import shutil
-      import urllib.request
+  <style>
+    :root {
+      color-scheme: dark;
+    }
 
-      MIN_VOTES = 1000
-      URLS = {
-          "ratings": "https://datasets.imdbws.com/title.ratings.tsv.gz",
-          "basics": "https://datasets.imdbws.com/title.basics.tsv.gz",
-          "crew": "https://datasets.imdbws.com/title.crew.tsv.gz",
-          "names": "https://datasets.imdbws.com/name.basics.tsv.gz",
+    body {
+      background-color: #120c0e;
+      color: #f7eedc;
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Warm Projector Beam Glow */
+    .projector-glow {
+      background: radial-gradient(ellipse 80% 45% at 50% -8%, rgba(230, 184, 92, 0.16) 0%, rgba(140, 29, 46, 0.12) 45%, rgba(18, 12, 14, 0) 80%);
+    }
+
+    /* Subtle Film Grain Texture Overlay */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Cinema Ticket Perforated Divider */
+    .ticket-divider {
+      position: relative;
+      border-top: 2px dashed rgba(230, 184, 92, 0.28);
+    }
+    .ticket-divider::before,
+    .ticket-divider::after {
+      content: '';
+      position: absolute;
+      top: -11px;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background-color: #120c0e;
+      border: 1px solid rgba(230, 184, 92, 0.18);
+    }
+    .ticket-divider::before { left: -26px; }
+    .ticket-divider::after { right: -26px; }
+
+    /* Marquee Bulbs Accent */
+    .marquee-dots {
+      background-image: radial-gradient(circle, rgba(236, 196, 110, 0.55) 1.5px, transparent 1.5px);
+      background-size: 14px 14px;
+    }
+
+    /* Smooth Card Entrance */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-card {
+      animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Input Shake on Invalid/Unknown Guess */
+    @keyframes shakeInput {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shakeInput 0.38s ease-in-out;
+    }
+
+    /* Tension Pulse in Final 10 Seconds */
+    @keyframes tensionPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(201, 56, 78, 0.45); }
+      50% { box-shadow: 0 0 18px 2px rgba(201, 56, 78, 0.35); }
+    }
+    .timer-urgent {
+      animation: tensionPulse 1s infinite;
+    }
+
+    /* Rarity Bar Transition */
+    .rarity-fill {
+      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="projector-glow selection:bg-marquee-500/30 selection:text-marquee-300">
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <div class="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 pb-16 pt-4 sm:pt-6 flex flex-col min-h-screen">
+
+    <!-- Header / Cinema Marquee Bar -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-marquee-500/20">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="goHomeIfSafe()">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-curtain-500 to-curtain-700 border border-marquee-500/40 flex items-center justify-center shadow-lg shadow-curtain-700/40">
+            <svg class="w-5 h-5 text-marquee-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="2.5"></circle>
+              <circle cx="12" cy="6.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="12" cy="17.5" r="1.2" fill="currentColor"></circle>
+              <circle cx="6.5" cy="12" r="1.2" fill="currentColor"></circle>
+              <circle cx="17.5" cy="12" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-ticket-100 leading-none">
+              Velvet Reel
+            </h1>
+            <p class="text-[11px] uppercase tracking-[0.2em] text-marquee-400/80 font-mono mt-1">
+              30-Second IMDb Rarity Quiz
+            </p>
+          </div>
+        </div>
+
+        <!-- Mobile Utility Buttons -->
+        <div class="flex sm:hidden items-center gap-2">
+          <button onclick="toggleSound()" title="Toggle Cinema Sound" class="p-2.5 rounded-xl bg-velvet-800 border border-marquee-500/20 text-ticket-200 hover:border-marquee-500/50 transition">
+            <span class="sound-icon"></span>
+          </button>
+          <button onclick="openProgramModal()" title="Program & Rules" class="p-2.5 rounded-xl bg-velvet-800 border border-marquee-500/20 text-ticket-200 hover:border-marquee-500/50 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Switcher & Desktop Utilities -->
+      <div class="flex items-center justify-between sm:justify-end gap-2.5">
+        <div class="inline-flex p-1 rounded-xl bg-velvet-900 border border-marquee-500/20">
+          <button id="modeDailyBtn" onclick="switchMode('daily')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all">
+            Daily Feature
+          </button>
+          <button id="modeEndlessBtn" onclick="switchMode('endless')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all">
+            Endless Matinee
+          </button>
+        </div>
+
+        <div class="hidden sm:flex items-center gap-2">
+          <button onclick="toggleSound()" title="Toggle Cinema Sound" class="p-2.5 rounded-xl bg-velvet-800 border border-marquee-500/20 text-ticket-200 hover:text-marquee-400 hover:border-marquee-500/50 transition">
+            <span class="sound-icon"></span>
+          </button>
+          <button onclick="openProgramModal()" title="Program & How to Play" class="px-3 py-2 rounded-xl bg-velvet-800 border border-marquee-500/20 text-xs font-medium text-ticket-200 hover:text-marquee-400 hover:border-marquee-500/50 transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>Program</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Status Strip -->
+    <section class="mt-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-velvet-900/90 border border-marquee-500/15 shadow-inner">
+      <div class="flex items-center gap-4">
+        <div>
+          <div class="text-[10px] uppercase tracking-widest text-ticket-300 font-mono">Showing</div>
+          <div id="statusRound" class="text-sm font-semibold text-ticket-100 font-mono">Reel 1 / 5</div>
+        </div>
+        <div class="h-6 w-px bg-marquee-500/20"></div>
+        <div>
+          <div class="text-[10px] uppercase tracking-widest text-ticket-300 font-mono">Box Office</div>
+          <div id="statusScore" class="text-sm font-semibold text-marquee-400 font-mono">0 pts</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- Active Catalog Pill & Local movies.json Loader -->
+        <div class="flex items-center gap-1.5">
+          <span id="catalogPill" class="px-2.5 py-1 rounded-full bg-velvet-800 border border-marquee-500/20 text-[11px] font-mono text-ticket-200">
+            Loading...
+          </span>
+          <label
+            for="moviesJsonInput"
+            title="Load a local IMDb movies.json (50,000+ films)"
+            class="cursor-pointer px-2.5 py-1 rounded-full bg-curtain-700/60 hover:bg-curtain-600/80 border border-marquee-500/30 text-[11px] font-mono text-marquee-300 transition flex items-center gap-1"
+          >
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Load movies.json</span>
+          </label>
+          <button
+            onclick="openDatasetModal()"
+            title="How to load 50,000+ IMDb movies & TV movies"
+            class="p-1.5 rounded-full bg-velvet-800 hover:bg-velvet-700 border border-marquee-500/20 text-ticket-300 hover:text-marquee-400 transition"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </button>
+          <input id="moviesJsonInput" type="file" accept=".json,application/json" class="hidden" onchange="handleJsonFileUpload(event)" />
+        </div>
+
+        <div class="px-3 py-1 rounded-full bg-velvet-800 border border-marquee-500/20 flex items-center gap-1.5">
+          <span class="text-marquee-400 text-xs">★</span>
+          <span id="statusStreakLabel" class="text-xs text-ticket-300">Streak:</span>
+          <span id="statusStreakValue" class="text-xs font-mono font-bold text-ticket-100">0</span>
+        </div>
+        <div id="bestScorePill" class="hidden sm:flex px-3 py-1 rounded-full bg-velvet-800 border border-marquee-500/20 items-center gap-1.5">
+          <span class="text-xs text-ticket-300">Best:</span>
+          <span id="statusBestValue" class="text-xs font-mono font-bold text-marquee-400">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Stage -->
+    <main id="gameStage" class="mt-5 flex-1 flex flex-col"></main>
+
+    <!-- Footer -->
+    <footer class="mt-10 pt-5 border-t border-marquee-500/10 text-center text-xs text-ticket-300/70">
+      <p class="font-serif italic text-ticket-300/90">"Cinema is a matter of what's in the frame and what's out."</p>
+      <p id="archiveCountFooter" class="mt-1.5 font-mono text-[11px]">
+        Velvet Reel • Curated IMDb Archive • No Hints • Smart Typo-Forgiving Matcher
+      </p>
+    </footer>
+  </div>
+
+  <!-- IMDb Dataset Info Modal -->
+  <div id="datasetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg rounded-3xl bg-velvet-900 border border-marquee-500/35 shadow-2xl overflow-hidden animate-card">
+      <div class="h-2 w-full marquee-dots bg-curtain-700/70 border-b border-marquee-500/25"></div>
+      <div class="p-6 sm:p-7">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-marquee-400">Optional Upgrade</span>
+            <h2 class="font-serif text-2xl font-bold text-ticket-100 mt-0.5">Load 50,000+ IMDb Films</h2>
+          </div>
+          <button onclick="closeDatasetModal()" class="p-2 rounded-xl bg-velvet-800 text-ticket-300 hover:text-ticket-100 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="mt-4 space-y-3 text-sm text-ticket-200 leading-relaxed">
+          <p>
+            Velvet Reel already includes a huge curated IMDb archive built right in. Want every IMDb film with 1,000+ votes?
+          </p>
+          <div class="p-4 rounded-2xl bg-velvet-800/80 border border-marquee-500/15 space-y-2 text-xs">
+            <p><strong class="text-ticket-100">1.</strong> Download IMDb's free non-commercial datasets (<code class="text-marquee-300">title.basics.tsv.gz</code> &amp; <code class="text-marquee-300">title.ratings.tsv.gz</code>) from <code class="text-marquee-300">datasets.imdbws.com</code>.</p>
+            <p><strong class="text-ticket-100">2.</strong> Filter for <code class="text-marquee-300">titleType in ("movie", "tvMovie")</code> (so classics like <em>High School Musical 1 &amp; 2</em> and <em>Camp Rock</em> are included!) and <code class="text-marquee-300">numVotes &gt;= 1000</code>.</p>
+            <p><strong class="text-ticket-100">3.</strong> Export as <code class="text-marquee-300">movies.json</code> with keys <code class="text-marquee-300">{"t","y","m","r","v","g","o"}</code> and click <strong>Load movies.json</strong>—or place it next to <code class="text-marquee-300">index.html</code> for automatic loading.</p>
+          </div>
+        </div>
+
+        <button onclick="closeDatasetModal()" class="mt-5 w-full py-3 rounded-xl bg-gradient-to-r from-marquee-500 to-marquee-600 text-velvet-950 font-semibold text-sm hover:brightness-110 transition">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Program / How to Play Modal -->
+  <div id="programModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="relative w-full max-w-lg rounded-3xl bg-velvet-900 border border-marquee-500/35 shadow-2xl overflow-hidden animate-card">
+      <div class="h-2 w-full marquee-dots bg-curtain-700/70 border-b border-marquee-500/25"></div>
+      <div class="p-6 sm:p-7">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-marquee-400">House Program</span>
+            <h2 class="font-serif text-2xl font-bold text-ticket-100 mt-0.5">How to Play Velvet Reel</h2>
+          </div>
+          <button onclick="closeProgramModal()" class="p-2 rounded-xl bg-velvet-800 text-ticket-300 hover:text-ticket-100 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="mt-5 space-y-4 text-sm text-ticket-200 leading-relaxed">
+          <p>
+            Welcome to <strong class="text-marquee-400">Velvet Reel</strong>, a cozy 30-second rarity trivia game for film lovers. No dropdown hints—pure movie memory!
+          </p>
+          <div class="p-4 rounded-2xl bg-velvet-800/80 border border-marquee-500/15 space-y-2.5">
+            <div class="flex gap-3">
+              <span class="font-mono text-marquee-400 font-bold">01</span>
+              <p><strong class="text-ticket-100">Beat the 30-Second Clock:</strong> Type any movie from memory that fits the prompt and press Enter. Wrong guesses shake the box so you can keep trying until time runs out.</p>
+            </div>
+            <div class="flex gap-3">
+              <span class="font-mono text-marquee-400 font-bold">02</span>
+              <p><strong class="text-ticket-100">Typos &amp; Subtitles Forgiven:</strong> Misspelled <em>"Shawshnk Redemtion"</em> or typed <em>"High School Musical 3"</em> without the subtitle? Our smart matcher accepts it automatically.</p>
+            </div>
+            <div class="flex gap-3">
+              <span class="font-mono text-marquee-400 font-bold">03</span>
+              <p><strong class="text-ticket-100">Go for Obscurity:</strong> Famous blockbusters score ~180–350 pts. Cult classics, international gems, and archival masterpieces score up to <strong class="text-marquee-400">1,000 pts</strong>!</p>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="closeProgramModal()" class="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-marquee-500 to-marquee-600 text-velvet-950 font-semibold text-sm hover:brightness-110 transition shadow-lg shadow-marquee-500/20">
+          Take Your Seat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-velvet-800 border border-marquee-500/40 text-ticket-100 text-sm font-medium shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
+    Copied!
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CINEMA SOUND EFFECTS (WEB AUDIO API) & TOAST HELPERS
+    // =========================================================================
+    let soundEnabled = localStorage.getItem('vr2_sound') !== 'off';
+    let audioCtx = null;
+    let toastTimer = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playNote = (freq, startOffset, duration, oscType = 'sine', peakGain = 0.08) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = oscType;
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.0001, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration + 0.02);
+        };
+
+        if (type === 'click') {
+          playNote(520, 0, 0.06, 'triangle', 0.045);
+        } else if (type === 'tick') {
+          playNote(880, 0, 0.05, 'sine', 0.035);
+        } else if (type === 'fail') {
+          playNote(220, 0, 0.14, 'sawtooth', 0.05);
+          playNote(175, 0.11, 0.18, 'sawtooth', 0.045);
+        } else if (type === 'success') {
+          playNote(523.25, 0, 0.14, 'triangle', 0.07);
+          playNote(659.25, 0.09, 0.2, 'triangle', 0.07);
+        } else if (type === 'rare') {
+          playNote(523.25, 0, 0.12, 'triangle', 0.07);
+          playNote(659.25, 0.08, 0.14, 'triangle', 0.07);
+          playNote(783.99, 0.16, 0.18, 'triangle', 0.075);
+          playNote(1046.5, 0.24, 0.3, 'sine', 0.08);
+        }
+      } catch (e) {
+        // Ignore audio errors if blocked
+      }
+    }
+
+    function updateSoundIcons() {
+      const icons = document.querySelectorAll('.sound-icon');
+      const onSvg = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+      const offSvg = '<svg class="w-4 h-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+      icons.forEach(el => {
+        el.innerHTML = soundEnabled ? onSvg : offSvg;
+      });
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem('vr2_sound', soundEnabled ? 'on' : 'off');
+      updateSoundIcons();
+      if (soundEnabled) playTone('click');
+      showToast(soundEnabled ? 'Cinema sound enabled' : 'Cinema sound muted');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2400);
+    }
+
+    function openProgramModal() {
+      const el = document.getElementById('programModal');
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeProgramModal() {
+      const el = document.getElementById('programModal');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+    function openDatasetModal() {
+      const el = document.getElementById('datasetModal');
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeDatasetModal() {
+      const el = document.getElementById('datasetModal');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 2. CURATED IMDb MOVIE ARCHIVE (600+ REAL FILMS ACROSS ALL ERAS & GENRES)
+    // Format: [Title, Year, RuntimeMin, IMDbRating, VotesInThousands, Genres, Director, Tags, Aliases]
+    // =========================================================================
+    const GENRE_MAP = {
+      Ac: 'Action', Ad: 'Adventure', An: 'Animation', Bi: 'Biography', Co: 'Comedy',
+      Cr: 'Crime', Do: 'Documentary', Dr: 'Drama', Fa: 'Family', Fn: 'Fantasy',
+      No: 'Film-Noir', Hi: 'History', Ho: 'Horror', Mu: 'Music', Ms: 'Musical',
+      My: 'Mystery', Ro: 'Romance', SF: 'Sci-Fi', Sp: 'Sport', Th: 'Thriller',
+      Wa: 'War', We: 'Western'
+    };
+
+    const BUILTIN_RAW_MOVIES = [
+      // --- IMDb TOP CLASSICS & PRESTIGE DRAMA ---
+      ["The Shawshank Redemption",1994,142,9.3,2950,"Dr","Frank Darabont","t250","Shawshank"],
+      ["The Godfather",1972,175,9.2,2050,"Cr,Dr","Francis Ford Coppola","bp,t250","Godfather 1"],
+      ["The Godfather Part II",1974,202,9.0,1390,"Cr,Dr","Francis Ford Coppola","bp,t250","Godfather 2"],
+      ["The Godfather Part III",1990,162,7.6,430,"Cr,Dr","Francis Ford Coppola","","Godfather 3"],
+      ["The Dark Knight",2008,152,9.0,2920,"Ac,Cr,Dr","Christopher Nolan","t250,sh","Dark Knight|Batman Dark Knight"],
+      ["Batman Begins",2005,140,8.2,1600,"Ac,Cr,Dr","Christopher Nolan","t250,sh",""],
+      ["The Dark Knight Rises",2012,164,8.4,1860,"Ac,Dr,Th","Christopher Nolan","t250,sh",""],
+      ["12 Angry Men",1957,96,9.0,880,"Cr,Dr","Sidney Lumet","t250","Twelve Angry Men"],
+      ["Schindler's List",1993,195,9.0,1470,"Bi,Dr,Hi","Steven Spielberg","bp,t250",""],
+      ["Pulp Fiction",1994,154,8.9,2260,"Cr,Dr","Quentin Tarantino","t250",""],
+      ["Fight Club",1999,139,8.8,2370,"Dr","David Fincher","t250",""],
+      ["Forrest Gump",1994,142,8.8,2300,"Dr,Ro","Robert Zemeckis","bp,t250",""],
+      ["Inception",2010,148,8.8,2590,"Ac,Ad,SF","Christopher Nolan","t250,hei",""],
+      ["Goodfellas",1990,145,8.7,1280,"Bi,Cr,Dr","Martin Scorsese","t250","Good Fellas"],
+      ["One Flew Over the Cuckoo's Nest",1975,133,8.7,1080,"Dr","Milos Forman","bp,t250",""],
+      ["Se7en",1995,127,8.6,1830,"Cr,Dr,My","David Fincher","t250","Seven"],
+      ["The Silence of the Lambs",1991,118,8.6,1570,"Cr,Dr,Th","Jonathan Demme","bp,t250",""],
+      ["Saving Private Ryan",1998,169,8.6,1520,"Dr,Wa","Steven Spielberg","t250",""],
+      ["The Green Mile",1999,189,8.6,1430,"Cr,Dr,Fn","Frank Darabont","t250",""],
+      ["Interstellar",2014,169,8.7,2160,"Ad,Dr,SF","Christopher Nolan","t250,spc,tim",""],
+      ["Parasite",2019,132,8.5,990,"Dr,Th","Bong Joon Ho","bp,t250,int","Gisaengchung"],
+      ["The Pianist",2002,150,8.5,930,"Bi,Dr,Mu","Roman Polanski","t250",""],
+      ["Gladiator",2000,155,8.5,1650,"Ac,Ad,Dr","Ridley Scott","bp,t250",""],
+      ["Gladiator II",2024,148,6.6,210,"Ac,Ad,Dr","Ridley Scott","","Gladiator 2"],
+      ["The Departed",2006,151,8.5,1440,"Cr,Dr,Th","Martin Scorsese","bp,t250",""],
+      ["The Prestige",2006,130,8.5,1470,"Dr,My,SF","Christopher Nolan","t250",""],
+      ["American History X",1998,119,8.5,1200,"Cr,Dr","Tony Kaye","t250",""],
+      ["The Usual Suspects",1995,106,8.5,1160,"Cr,Dr,My","Bryan Singer","t250,hei",""],
+      ["Leon: The Professional",1994,110,8.5,1260,"Ac,Cr,Dr","Luc Besson","t250","The Professional|Leon"],
+      ["Casablanca",1942,102,8.5,610,"Dr,Ro,Wa","Michael Curtiz","bp,t250",""],
+      ["Cinema Paradiso",1988,155,8.5,290,"Dr,Ro","Giuseppe Tornatore","t250,int","Nuovo Cinema Paradiso"],
+      ["City of God",2002,130,8.6,810,"Cr,Dr","Fernando Meirelles","t250,int","Cidade de Deus"],
+      ["Life Is Beautiful",1997,116,8.6,750,"Co,Dr,Ro","Roberto Benigni","t250,int","La vita e bella"],
+      ["The Intouchables",2011,112,8.5,940,"Bi,Co,Dr","Olivier Nakache","t250,int","Intouchables"],
+      ["Apocalypse Now",1979,147,8.4,720,"Dr,My,Wa","Francis Ford Coppola","t250",""],
+      ["Memento",2000,113,8.4,1340,"My,Th","Christopher Nolan","t250",""],
+      ["Django Unchained",2012,165,8.5,1720,"Dr,We","Quentin Tarantino","t250",""],
+      ["Inglourious Basterds",2009,153,8.4,1610,"Ad,Dr,Wa","Quentin Tarantino","t250","Inglorious Bastards"],
+      ["Reservoir Dogs",1992,99,8.3,1100,"Cr,Th","Quentin Tarantino","t250,hei",""],
+      ["Once Upon a Time in Hollywood",2019,161,7.6,860,"Co,Dr","Quentin Tarantino","",""],
+      ["Kill Bill: Vol. 1",2003,111,8.2,1210,"Ac,Cr,Th","Quentin Tarantino","t250","Kill Bill 1|Kill Bill"],
+      ["Kill Bill: Vol. 2",2004,137,8.0,820,"Ac,Cr,Th","Quentin Tarantino","","Kill Bill 2"],
+      ["The Hateful Eight",2015,168,7.8,670,"Cr,Dr,We","Quentin Tarantino","",""],
+      ["Jackie Brown",1997,154,7.5,380,"Cr,Dr,Th","Quentin Tarantino","",""],
+      ["Good Will Hunting",1997,126,8.3,1090,"Dr,Ro","Gus Van Sant","t250",""],
+      ["A Beautiful Mind",2001,135,8.2,1000,"Bi,Dr","Ron Howard","bp,t250",""],
+      ["No Country for Old Men",2007,122,8.2,1080,"Cr,Dr,Th","Joel Coen","bp,t250",""],
+      ["There Will Be Blood",2007,158,8.2,650,"Dr","Paul Thomas Anderson","t250",""],
+      ["The Wolf of Wall Street",2013,180,8.2,1610,"Bi,Co,Cr","Martin Scorsese","t250",""],
+      ["Shutter Island",2010,138,8.2,1480,"My,Th","Martin Scorsese","t250",""],
+      ["Taxi Driver",1976,114,8.2,930,"Cr,Dr","Martin Scorsese","t250",""],
+      ["Raging Bull",1980,129,8.1,385,"Bi,Dr,Sp","Martin Scorsese","t250",""],
+      ["Casino",1995,178,8.2,570,"Cr,Dr","Martin Scorsese","t250",""],
+      ["Killers of the Flower Moon",2023,206,7.6,270,"Cr,Dr,Hi","Martin Scorsese","",""],
+      ["The Irishman",2019,209,7.8,435,"Bi,Cr,Dr","Martin Scorsese","",""],
+      ["Oppenheimer",2023,180,8.3,790,"Bi,Dr,Hi","Christopher Nolan","bp,t250",""],
+      ["Dunkirk",2017,106,7.8,750,"Ac,Dr,Wa","Christopher Nolan","",""],
+      ["Tenet",2020,150,7.3,610,"Ac,SF,Th","Christopher Nolan","tim",""],
+      ["The Truman Show",1998,103,8.2,1220,"Co,Dr","Peter Weir","t250",""],
+      ["Dead Poets Society",1989,128,8.1,560,"Co,Dr","Peter Weir","t250",""],
+      ["Eternal Sunshine of the Spotless Mind",2004,108,8.3,1090,"Dr,Ro,SF","Michel Gondry","t250","Eternal Sunshine"],
+      ["Requiem for a Dream",2000,102,8.3,910,"Dr","Darren Aronofsky","t250",""],
+      ["Black Swan",2010,108,8.0,830,"Dr,Th","Darren Aronofsky","",""],
+      ["The Whale",2022,117,7.7,240,"Dr","Darren Aronofsky","a24",""],
+      ["American Beauty",1999,122,8.3,1220,"Dr","Sam Mendes","bp,t250",""],
+      ["1917",2019,119,8.2,690,"Ac,Dr,Wa","Sam Mendes","t250",""],
+      ["The Social Network",2010,120,7.8,765,"Bi,Dr","David Fincher","",""],
+      ["Gone Girl",2014,149,8.1,1090,"Dr,My,Th","David Fincher","t250",""],
+      ["Zodiac",2007,157,7.7,610,"Cr,Dr,My","David Fincher","",""],
+      ["Prisoners",2013,153,8.2,830,"Cr,Dr,My","Denis Villeneuve","t250",""],
+      ["Arrival",2016,116,7.9,785,"Dr,My,SF","Denis Villeneuve","tim",""],
+      ["Sicario",2015,121,7.7,485,"Ac,Cr,Dr","Denis Villeneuve","",""],
+      ["Incendies",2010,131,8.3,205,"Dr,My,Wa","Denis Villeneuve","t250,int",""],
+      ["Blade Runner 2049",2017,164,8.0,680,"Ac,Dr,SF","Denis Villeneuve","t250",""],
+      ["Blade Runner",1982,117,8.1,835,"Ac,Dr,SF","Ridley Scott","t250",""],
+      ["The Martian",2015,144,8.0,940,"Ad,Dr,SF","Ridley Scott","spc",""],
+      ["Thelma & Louise",1991,130,7.6,175,"Ad,Cr,Dr","Ridley Scott","",""],
+      ["12 Years a Slave",2013,134,8.1,745,"Bi,Dr,Hi","Steve McQueen","bp,t250","Twelve Years a Slave"],
+      ["Spotlight",2015,129,8.1,510,"Bi,Cr,Dr","Tom McCarthy","bp,t250",""],
+      ["Green Book",2018,130,8.2,585,"Bi,Co,Dr","Peter Farrelly","bp,t250",""],
+      ["Moonlight",2016,111,7.4,340,"Dr","Barry Jenkins","bp,a24",""],
+      ["Nomadland",2020,107,7.3,190,"Dr","Chloe Zhao","bp",""],
+      ["CODA",2021,111,8.0,170,"Co,Dr,Mu","Sian Heder","bp",""],
+      ["Birdman",2014,119,7.7,665,"Co,Dr","Alejandro G. Inarritu","bp","Birdman or the Unexpected Virtue of Ignorance"],
+      ["The Revenant",2015,156,8.0,885,"Ac,Ad,Dr","Alejandro G. Inarritu","",""],
+      ["Argo",2012,120,7.7,645,"Bi,Dr,Th","Ben Affleck","bp",""],
+      ["The King's Speech",2010,118,8.0,710,"Bi,Dr,Hi","Tom Hooper","bp",""],
+      ["The Hurt Locker",2008,131,7.5,475,"Dr,Th,Wa","Kathryn Bigelow","bp",""],
+      ["Slumdog Millionaire",2008,120,8.0,885,"Cr,Dr,Ro","Danny Boyle","bp",""],
+      ["Trainspotting",1996,93,8.1,730,"Dr","Danny Boyle","t250",""],
+      ["Million Dollar Baby",2004,132,8.1,730,"Dr,Sp","Clint Eastwood","bp,t250",""],
+      ["Unforgiven",1992,130,8.2,440,"Dr,We","Clint Eastwood","bp,t250",""],
+      ["Gran Torino",2008,116,8.1,820,"Dr","Clint Eastwood","t250",""],
+      ["Braveheart",1995,178,8.3,1100,"Bi,Dr,Hi","Mel Gibson","bp,t250",""],
+      ["Hacksaw Ridge",2016,139,8.1,610,"Bi,Dr,Wa","Mel Gibson","t250",""],
+      ["Dances with Wolves",1990,181,8.0,295,"Ad,Dr,We","Kevin Costner","bp",""],
+      ["Rain Man",1988,133,8.0,550,"Dr","Barry Levinson","bp",""],
+      ["Platoon",1986,120,8.1,445,"Dr,Wa","Oliver Stone","bp,t250",""],
+      ["Amadeus",1984,160,8.4,435,"Bi,Dr,Mu","Milos Forman","bp,t250",""],
+      ["Rocky",1976,120,8.1,640,"Dr,Sp","John G. Avildsen","bp,t250",""],
+      ["Creed",2015,133,7.6,315,"Ac,Dr,Sp","Ryan Coogler","",""],
+      ["The Sting",1973,129,8.3,285,"Co,Cr,Dr","George Roy Hill","bp,t250,hei",""],
+      ["The French Connection",1971,104,7.7,135,"Ac,Cr,Dr","William Friedkin","bp",""],
+      ["Midnight Cowboy",1969,113,7.8,120,"Dr","John Schlesinger","bp",""],
+      ["The Apartment",1960,125,8.3,200,"Co,Dr,Ro","Billy Wilder","bp,t250",""],
+      ["Sunset Boulevard",1950,110,8.4,240,"Dr,No","Billy Wilder","t250","Sunset Blvd"],
+      ["Double Indemnity",1944,107,8.3,170,"Cr,Dr,No","Billy Wilder","t250",""],
+      ["Some Like It Hot",1959,121,8.2,290,"Co,Mu,Ro","Billy Wilder","t250",""],
+      ["Ben-Hur",1959,212,8.1,255,"Ad,Dr","William Wyler","bp,t250",""],
+      ["The Bridge on the River Kwai",1957,161,8.1,235,"Ad,Dr,Wa","David Lean","bp,t250",""],
+      ["Lawrence of Arabia",1962,227,8.3,320,"Ad,Bi,Dr","David Lean","bp,t250",""],
+      ["On the Waterfront",1954,108,8.1,168,"Cr,Dr,Th","Elia Kazan","bp,t250",""],
+      ["All About Eve",1950,138,8.2,142,"Dr","Joseph L. Mankiewicz","bp,t250",""],
+      ["Rebecca",1940,130,8.1,150,"Dr,My,Ro","Alfred Hitchcock","bp,t250",""],
+      ["Psycho",1960,109,8.5,730,"Ho,My,Th","Alfred Hitchcock","t250",""],
+      ["Rear Window",1954,112,8.5,530,"My,Th","Alfred Hitchcock","t250",""],
+      ["Vertigo",1958,128,8.3,435,"My,Ro,Th","Alfred Hitchcock","t250",""],
+      ["North by Northwest",1959,136,8.3,350,"Ac,Ad,My","Alfred Hitchcock","t250",""],
+      ["Dial M for Murder",1954,105,8.2,192,"Cr,Th","Alfred Hitchcock","t250",""],
+      ["Gone with the Wind",1939,238,8.2,338,"Dr,Ro,Wa","Victor Fleming","bp,t250",""],
+      ["Citizen Kane",1941,119,8.3,470,"Dr,My","Orson Welles","t250",""],
+      ["It's a Wonderful Life",1946,130,8.6,505,"Dr,Fa,Fn","Frank Capra","t250",""],
+      ["It Happened One Night",1934,105,8.1,115,"Co,Ro","Frank Capra","bp,t250",""],
+      ["Modern Times",1936,87,8.5,265,"Co,Dr,Ro","Charlie Chaplin","t250",""],
+      ["City Lights",1931,87,8.5,200,"Co,Dr,Ro","Charlie Chaplin","t250",""],
+      ["The Great Dictator",1940,125,8.4,242,"Co,Dr,Wa","Charlie Chaplin","t250",""],
+      ["The Kid",1921,68,8.2,138,"Co,Dr,Fa","Charlie Chaplin","t250",""],
+      ["Metropolis",1927,153,8.3,189,"Dr,SF","Fritz Lang","t250,int",""],
+      ["M",1931,117,8.3,172,"Cr,My,Th","Fritz Lang","t250,int",""],
+      ["To Kill a Mockingbird",1962,129,8.3,338,"Cr,Dr","Robert Mulligan","t250",""],
+      ["The Good, the Bad and the Ugly",1966,178,8.8,825,"Ad,We","Sergio Leone","t250",""],
+      ["Once Upon a Time in the West",1968,166,8.5,355,"We","Sergio Leone","t250",""],
+      ["Once Upon a Time in America",1984,229,8.3,385,"Cr,Dr","Sergio Leone","t250",""],
+      ["For a Few Dollars More",1965,132,8.2,280,"We","Sergio Leone","t250",""],
+      ["2001: A Space Odyssey",1968,149,8.3,735,"Ad,SF","Stanley Kubrick","t250,spc","2001 A Space Odyssey"],
+      ["A Clockwork Orange",1971,136,8.2,895,"Cr,SF","Stanley Kubrick","t250",""],
+      ["The Shining",1980,146,8.4,1130,"Dr,Ho","Stanley Kubrick","t250",""],
+      ["Full Metal Jacket",1987,116,8.2,805,"Dr,Wa","Stanley Kubrick","t250",""],
+      ["Dr. Strangelove",1964,95,8.3,525,"Co,Wa","Stanley Kubrick","t250","Doctor Strangelove"],
+      ["Paths of Glory",1957,88,8.4,218,"Dr,Wa","Stanley Kubrick","t250",""],
+      ["Barry Lyndon",1975,185,8.1,188,"Ad,Dr,Wa","Stanley Kubrick","t250",""],
+      ["Eyes Wide Shut",1999,159,7.5,375,"Dr,My,Th","Stanley Kubrick","",""],
+      ["Chinatown",1974,130,8.1,355,"Dr,My,Th","Roman Polanski","t250",""],
+      ["Network",1976,121,8.1,175,"Dr","Sidney Lumet","t250",""],
+      ["Dog Day Afternoon",1975,125,8.0,280,"Bi,Cr,Dr","Sidney Lumet","hei",""],
+      ["Heat",1995,170,8.3,735,"Ac,Cr,Dr","Michael Mann","t250,hei",""],
+      ["L.A. Confidential",1997,138,8.2,625,"Cr,Dr,My","Curtis Hanson","t250","LA Confidential"],
+      ["Fargo",1996,98,8.1,735,"Cr,Th","Joel Coen","t250",""],
+      ["The Big Lebowski",1998,117,8.1,870,"Co,Cr","Joel Coen","t250",""],
+      ["O Brother, Where Art Thou?",2000,107,7.7,335,"Ad,Co,Cr","Joel Coen","",""],
+      ["Inside Llewyn Davis",2013,104,7.4,165,"Dr,Mu","Joel Coen","",""],
+      ["Stand by Me",1986,89,8.1,450,"Ad,Dr","Rob Reiner","t250",""],
+      ["The Princess Bride",1987,98,8.0,455,"Ad,Fa,Fn","Rob Reiner","",""],
+      ["When Harry Met Sally...",1989,95,7.7,250,"Co,Dr,Ro","Rob Reiner","","When Harry Met Sally"],
+      ["A Few Good Men",1992,138,7.7,295,"Dr,Th","Rob Reiner","",""],
+      ["The Elephant Man",1980,124,8.2,265,"Bi,Dr","David Lynch","t250",""],
+      ["Mulholland Drive",2001,147,7.9,395,"Dr,My,Th","David Lynch","","Mulholland Dr"],
+      ["Blue Velvet",1986,120,7.7,220,"Cr,Dr,My","David Lynch","",""],
+      ["Paris, Texas",1984,145,8.1,128,"Dr","Wim Wenders","t250",""],
+      ["Perfect Days",2023,124,7.9,72,"Dr","Wim Wenders","int",""],
+      ["Anora",2024,139,7.6,155,"Co,Dr,Ro","Sean Baker","bp",""],
+      ["The Florida Project",2017,111,7.6,138,"Dr","Sean Baker","a24",""],
+      ["The Brutalist",2024,215,7.5,95,"Dr","Brady Corbet","a24",""],
+      ["Conclave",2024,120,7.4,140,"Dr,Th","Edward Berger","",""],
+      ["The Holdovers",2023,133,7.9,170,"Co,Dr","Alexander Payne","",""],
+      ["Poor Things",2023,141,7.8,295,"Co,Dr,Ro","Yorgos Lanthimos","",""],
+      ["The Favourite",2018,119,7.5,240,"Bi,Co,Dr","Yorgos Lanthimos","",""],
+      ["The Lobster",2015,119,7.1,295,"Dr,Ro,SF","Yorgos Lanthimos","a24",""],
+      ["Tár",2022,158,7.4,105,"Dr,Mu","Todd Field","","Tar"],
+      ["The Banshees of Inisherin",2022,114,7.7,270,"Co,Dr","Martin McDonagh","",""],
+      ["Three Billboards Outside Ebbing, Missouri",2017,115,8.1,565,"Co,Cr,Dr","Martin McDonagh","t250","Three Billboards"],
+      ["In Bruges",2008,107,7.9,465,"Co,Cr,Dr","Martin McDonagh","",""],
+      ["Little Women",2019,135,7.8,255,"Dr,Ro","Greta Gerwig","",""],
+      ["Little Women",1994,115,7.3,68,"Dr,Fa,Ro","Gillian Armstrong","",""],
+      ["Lady Bird",2017,94,7.4,335,"Co,Dr","Greta Gerwig","a24",""],
+      ["Barbie",2023,114,6.8,565,"Ad,Co,Fn","Greta Gerwig","",""],
+      ["Marriage Story",2019,137,7.9,355,"Dr,Ro","Noah Baumbach","",""],
+      ["Manchester by the Sea",2016,137,7.8,325,"Dr","Kenneth Lonergan","",""],
+      ["Before Sunrise",1995,101,8.1,348,"Dr,Ro","Richard Linklater","t250",""],
+      ["Before Sunset",2004,80,8.1,295,"Dr,Ro","Richard Linklater","t250",""],
+      ["Before Midnight",2013,109,7.9,175,"Dr,Ro","Richard Linklater","",""],
+      ["Boyhood",2014,165,7.9,375,"Dr","Richard Linklater","",""],
+      ["Dazed and Confused",1993,102,7.6,205,"Co","Richard Linklater","",""],
+      ["Call Me by Your Name",2017,132,7.8,325,"Dr,Ro","Luca Guadagnino","",""],
+      ["Challengers",2024,131,7.1,165,"Dr,Ro,Sp","Luca Guadagnino","",""],
+      ["Pride & Prejudice",2005,129,7.8,335,"Dr,Ro","Joe Wright","","Pride and Prejudice"],
+      ["Atonement",2007,123,7.8,305,"Dr,My,Ro","Joe Wright","",""],
+      ["The Notebook",2004,123,7.8,630,"Dr,Ro","Nick Cassavetes","",""],
+      ["Titanic",1997,194,7.9,1300,"Dr,Ro","James Cameron","bp",""],
+      ["Brokeback Mountain",2005,134,7.7,385,"Dr,Ro","Ang Lee","",""],
+      ["Life of Pi",2012,127,7.9,675,"Ad,Dr,Fn","Ang Lee","",""],
+      ["Crouching Tiger, Hidden Dragon",2000,120,7.9,285,"Ac,Ad,Dr","Ang Lee","int",""],
+      ["Silver Linings Playbook",2012,122,7.7,750,"Co,Dr,Ro","David O. Russell","",""],
+      ["500 Days of Summer",2009,95,7.7,570,"Co,Dr,Ro","Marc Webb","","(500) Days of Summer"],
+      ["About Time",2013,123,7.8,395,"Co,Dr,Fn","Richard Curtis","tim",""],
+      ["Love Actually",2003,135,7.6,540,"Co,Dr,Ro","Richard Curtis","",""],
+      ["Notting Hill",1999,124,7.2,350,"Co,Dr,Ro","Roger Michell","",""],
+      ["10 Things I Hate About You",1999,97,7.3,395,"Co,Dr,Ro","Gil Junger","","Ten Things I Hate About You"],
+      ["Clueless",1995,97,6.9,255,"Co,Ro","Amy Heckerling","",""],
+      ["Mean Girls",2004,97,7.1,430,"Co","Mark Waters","",""],
+      ["Legally Blonde",2001,96,6.5,260,"Co,Ro","Robert Luketic","",""],
+      ["The Devil Wears Prada",2006,109,6.9,480,"Co,Dr","David Frankel","",""],
+      ["Crazy Rich Asians",2018,120,6.9,198,"Co,Dr,Ro","Jon M. Chu","",""],
+      ["Anyone But You",2023,103,6.1,115,"Co,Ro","Will Gluck","",""],
+      ["Moneyball",2011,133,7.6,475,"Bi,Dr,Sp","Bennett Miller","",""],
+      ["Ford v Ferrari",2019,152,8.1,490,"Ac,Bi,Dr","James Mangold","t250","Le Mans 66"],
+      ["Rush",2013,123,8.1,525,"Bi,Dr,Sp","Ron Howard","t250",""],
+      ["The Big Short",2015,130,7.8,495,"Bi,Co,Dr","Adam McKay","",""],
+      ["Catch Me If You Can",2002,141,8.1,1120,"Bi,Cr,Dr","Steven Spielberg","t250",""],
+      ["The Fabelmans",2022,151,7.5,128,"Dr","Steven Spielberg","",""],
+      ["Jojo Rabbit",2019,108,7.9,460,"Co,Dr,Wa","Taika Waititi","",""],
+      ["Hunt for the Wilderpeople",2016,101,7.8,145,"Ad,Co,Dr","Taika Waititi","",""],
+      ["What We Do in the Shadows",2014,86,7.6,205,"Co,Ho","Taika Waititi","",""],
+      ["The Grand Budapest Hotel",2014,99,8.1,905,"Ad,Co,Cr","Wes Anderson","t250",""],
+      ["Fantastic Mr. Fox",2009,87,7.9,278,"Ad,An,Co","Wes Anderson","",""],
+      ["Moonrise Kingdom",2012,94,7.8,378,"Co,Dr,Ro","Wes Anderson","",""],
+      ["The Royal Tenenbaums",2001,110,7.6,315,"Co,Dr","Wes Anderson","",""],
+      ["Isle of Dogs",2018,101,7.8,185,"Ad,An,Co","Wes Anderson","",""],
+      ["Rushmore",1998,93,7.6,195,"Co,Dr,Ro","Wes Anderson","",""],
+      ["Knives Out",2019,130,7.9,785,"Co,Cr,Dr","Rian Johnson","",""],
+      ["Glass Onion",2022,139,7.1,485,"Co,Cr,Dr","Rian Johnson","","Glass Onion: A Knives Out Mystery"],
+      ["Looper",2012,119,7.4,615,"Ac,Dr,SF","Rian Johnson","tim",""],
+      ["The Perks of Being a Wallflower",2012,103,7.9,555,"Dr","Stephen Chbosky","",""],
+      ["Little Miss Sunshine",2006,101,7.8,515,"Co,Dr","Jonathan Dayton","",""],
+      ["Juno",2007,96,7.5,555,"Co,Dr","Jason Reitman","",""],
+      ["The Breakfast Club",1985,97,7.8,445,"Co,Dr","John Hughes","",""],
+      ["Ferris Bueller's Day Off",1986,103,7.8,385,"Co","John Hughes","",""],
+      ["Home Alone",1990,103,7.7,665,"Co,Fa","Chris Columbus","",""],
+      ["Home Alone 2: Lost in New York",1992,120,6.9,415,"Ad,Co,Fa","Chris Columbus","","Home Alone 2"],
+      ["Mrs. Doubtfire",1993,125,7.1,295,"Co,Dr,Fa","Chris Columbus","",""],
+      ["Groundhog Day",1993,101,8.0,695,"Co,Dr,Fn","Harold Ramis","t250,tim",""],
+      ["Ghostbusters",1984,105,7.8,455,"Ac,Co,Fn","Ivan Reitman","",""],
+      ["Superbad",2007,113,7.6,645,"Co","Greg Mottola","",""],
+      ["The Hangover",2009,100,7.7,860,"Co","Todd Phillips","",""],
+      ["Joker",2019,122,8.4,1540,"Cr,Dr,Th","Todd Phillips","t250,sh",""],
+      ["Shaun of the Dead",2004,99,7.9,605,"Co,Ho","Edgar Wright","",""],
+      ["Hot Fuzz",2007,121,7.8,540,"Ac,Co,My","Edgar Wright","",""],
+      ["Scott Pilgrim vs. the World",2010,112,7.5,465,"Ac,Co,Fn","Edgar Wright","","Scott Pilgrim"],
+      ["Baby Driver",2017,113,7.5,625,"Ac,Cr,Dr","Edgar Wright","hei",""],
+      ["Monty Python and the Holy Grail",1975,91,8.2,578,"Ad,Co,Fn","Terry Gilliam","t250","Holy Grail"],
+      ["Life of Brian",1979,94,8.0,425,"Co","Terry Jones","","Monty Python's Life of Brian"],
+      ["12 Monkeys",1995,129,8.0,655,"My,SF,Th","Terry Gilliam","tim","Twelve Monkeys"],
+      ["Brazil",1985,132,7.9,210,"Dr,SF","Terry Gilliam","",""],
+      ["Airplane!",1980,88,7.7,265,"Co","Jim Abrahams","","Airplane"],
+      ["The Naked Gun",1988,85,7.6,195,"Co,Cr","David Zucker","",""],
+      ["Dumb and Dumber",1994,107,7.3,415,"Co","Peter Farrelly","",""],
+      ["Step Brothers",2008,98,6.9,325,"Co","Adam McKay","",""],
+      ["Tropic Thunder",2008,107,7.1,445,"Ac,Co,Wa","Ben Stiller","",""],
+      ["Zoolander",2001,90,6.5,295,"Co","Ben Stiller","",""],
+      ["21 Jump Street",2012,109,7.2,605,"Ac,Co,Cr","Phil Lord","",""],
+      ["22 Jump Street",2014,112,7.0,405,"Ac,Co,Cr","Phil Lord","",""],
+      ["Game Night",2018,100,6.9,275,"Ac,Co,Cr","John Francis Daley","",""],
+      ["Palm Springs",2020,90,7.4,195,"Co,Fn,My","Max Barbakow","tim",""],
+      ["The Nice Guys",2016,116,7.4,375,"Ac,Co,Cr","Shane Black","",""],
+      ["Kiss Kiss Bang Bang",2005,103,7.5,250,"Co,Cr,My","Shane Black","",""],
+      ["Ocean's Eleven",2001,116,7.7,630,"Cr,Th","Steven Soderbergh","hei","Oceans 11|Ocean's 11"],
+      ["Ocean's Twelve",2004,125,6.5,420,"Cr,Th","Steven Soderbergh","hei","Oceans 12|Ocean's 12"],
+      ["Ocean's Thirteen",2007,122,6.9,375,"Cr,Th","Steven Soderbergh","hei","Oceans 13|Ocean's 13"],
+      ["Now You See Me",2013,115,7.2,715,"Cr,My,Th","Louis Leterrier","hei",""],
+      ["The Italian Job",2003,111,7.0,385,"Ac,Cr,Th","F. Gary Gray","hei",""],
+      ["Inside Man",2006,129,7.6,445,"Cr,Dr,My","Spike Lee","hei",""],
+      ["Do the Right Thing",1989,120,8.0,115,"Co,Dr","Spike Lee","",""],
+      ["BlacKkKlansman",2018,135,7.5,295,"Bi,Co,Cr","Spike Lee","",""],
+
+      // --- MUSICALS & MUSIC-DRIVEN FILMS (105+ FILMS!) ---
+      ["High School Musical",2006,98,5.6,95,"Co,Dr,Fa,Ms,Mu,Ro","Kenny Ortega","dis","HSM|HSM 1|High School Musical 1"],
+      ["High School Musical 2",2007,104,5.4,62,"Co,Dr,Fa,Ms,Mu,Ro","Kenny Ortega","dis","HSM 2"],
+      ["High School Musical 3: Senior Year",2008,112,5.0,65,"Co,Dr,Fa,Ms,Mu,Ro","Kenny Ortega","dis","High School Musical 3|HSM 3"],
+      ["Camp Rock",2008,94,5.2,48,"Co,Fa,Mu,Ms,Ro","Matthew Diamond","dis","Camp Rock 1"],
+      ["Camp Rock 2: The Final Jam",2010,97,5.3,29,"Co,Fa,Mu,Ms,Ro","Paul Hoen","dis","Camp Rock 2"],
+      ["Descendants",2015,112,6.3,34,"Ac,Ad,Fa,Ms,Mu","Kenny Ortega","dis","Descendants 1"],
+      ["Descendants 2",2017,111,6.4,19,"Ac,Ad,Fa,Ms,Mu","Kenny Ortega","dis",""],
+      ["Descendants 3",2019,106,6.4,17,"Ac,Ad,Fa,Ms,Mu","Kenny Ortega","dis",""],
+      ["Lemonade Mouth",2011,106,6.9,26,"Co,Dr,Fa,Ms,Mu","Patricia Riggen","dis",""],
+      ["Teen Beach Movie",2013,95,5.9,14,"Co,Fa,Fn,Ms,Mu","Jeffrey Hornaday","dis",""],
+      ["Hannah Montana: The Movie",2009,102,4.6,44,"Co,Dr,Fa,Mu,Ro","Peter Chelsom","dis","Hannah Montana Movie"],
+      ["Pitch Perfect",2012,112,7.1,330,"Co,Mu,Ro","Jason Moore","","Pitch Perfect 1"],
+      ["Pitch Perfect 2",2015,115,6.4,168,"Co,Mu","Elizabeth Banks","",""],
+      ["Pitch Perfect 3",2017,93,5.8,85,"Co,Mu","Trish Sie","",""],
+      ["La La Land",2016,128,8.0,695,"Co,Dr,Mu,Ms,Ro","Damien Chazelle","",""],
+      ["Whiplash",2014,106,8.5,1020,"Dr,Mu","Damien Chazelle","t250",""],
+      ["The Greatest Showman",2017,105,7.5,320,"Bi,Dr,Ms,Mu","Michael Gracey","",""],
+      ["Mamma Mia!",2008,108,6.5,280,"Co,Ms,Mu,Ro","Phyllida Lloyd","","Mamma Mia|Mamma Mia 1"],
+      ["Mamma Mia! Here We Go Again",2018,114,6.6,115,"Co,Ms,Mu,Ro","Ol Parker","","Mamma Mia 2"],
+      ["Wicked",2024,160,7.5,145,"Fa,Fn,Ms,Mu,Ro","Jon M. Chu","","Wicked Part One"],
+      ["In the Heights",2021,143,7.3,58,"Dr,Ms,Mu,Ro","Jon M. Chu","",""],
+      ["Wonka",2023,116,7.0,165,"Ad,Co,Fa,Fn,Ms,Mu","Paul King","",""],
+      ["Willy Wonka & the Chocolate Factory",1971,100,7.8,225,"Ad,Fa,Fn,Ms","Mel Stuart","","Willy Wonka"],
+      ["Charlie and the Chocolate Factory",2005,115,6.7,530,"Ad,Co,Fa,Fn,Ms","Tim Burton","",""],
+      ["Hamilton",2020,160,8.3,118,"Bi,Dr,Hi,Ms,Mu","Thomas Kail","t250",""],
+      ["tick, tick... BOOM!",2021,115,7.5,118,"Bi,Dr,Ms,Mu","Lin-Manuel Miranda","","Tick Tick Boom"],
+      ["Grease",1978,110,7.2,305,"Co,Ms,Mu,Ro","Randal Kleiser","",""],
+      ["Grease 2",1982,115,4.6,34,"Co,Ms,Mu,Ro","Patricia Birch","",""],
+      ["Dirty Dancing",1987,100,7.0,255,"Dr,Mu,Ro","Emile Ardolino","",""],
+      ["Footloose",1984,107,6.6,88,"Dr,Mu,Ro","Herbert Ross","",""],
+      ["Saturday Night Fever",1977,118,6.8,92,"Dr,Mu","John Badham","",""],
+      ["Flashdance",1983,95,6.2,62,"Dr,Mu,Ro","Adrian Lyne","",""],
+      ["The Sound of Music",1965,172,8.1,265,"Bi,Dr,Fa,Ms,Mu","Robert Wise","bp,t250",""],
+      ["West Side Story",1961,153,7.6,125,"Cr,Dr,Ms,Mu,Ro","Robert Wise","bp",""],
+      ["West Side Story",2021,156,7.1,98,"Cr,Dr,Ms,Mu,Ro","Steven Spielberg","",""],
+      ["Singin' in the Rain",1952,103,8.3,265,"Co,Ms,Mu,Ro","Stanley Donen","t250","Singing in the Rain"],
+      ["The Wizard of Oz",1939,102,8.1,435,"Ad,Fa,Fn,Ms","Victor Fleming","t250",""],
+      ["Mary Poppins",1964,139,7.8,190,"Co,Fa,Fn,Ms","Robert Stevenson","dis",""],
+      ["Mary Poppins Returns",2018,130,6.7,95,"Co,Fa,Fn,Ms","Rob Marshall","dis",""],
+      ["Chicago",2002,113,7.2,250,"Co,Cr,Ms,Mu","Rob Marshall","bp",""],
+      ["Into the Woods",2014,125,5.9,145,"Ad,Co,Dr,Fn,Ms","Rob Marshall","dis",""],
+      ["Les Misérables",2012,158,7.5,350,"Dr,Ms,Mu,Ro","Tom Hooper","","Les Miserables"],
+      ["Moulin Rouge!",2001,127,7.6,305,"Dr,Ms,Mu,Ro","Baz Luhrmann","","Moulin Rouge"],
+      ["Elvis",2022,159,7.3,245,"Bi,Dr,Mu","Baz Luhrmann","",""],
+      ["Bohemian Rhapsody",2018,134,7.9,605,"Bi,Dr,Mu","Bryan Singer","",""],
+      ["Rocketman",2019,121,7.3,210,"Bi,Dr,Mu,Ms","Dexter Fletcher","",""],
+      ["A Star Is Born",2018,136,7.6,425,"Dr,Mu,Ro","Bradley Cooper","",""],
+      ["A Star Is Born",1954,154,7.6,18,"Dr,Ms,Mu,Ro","George Cukor","",""],
+      ["Walk the Line",2005,136,7.8,265,"Bi,Dr,Mu,Ro","James Mangold","",""],
+      ["A Complete Unknown",2024,141,7.5,65,"Bi,Dr,Mu","James Mangold","",""],
+      ["Ray",2004,152,7.7,158,"Bi,Dr,Mu","Taylor Hackford","",""],
+      ["Straight Outta Compton",2015,147,7.8,220,"Bi,Dr,Hi,Mu","F. Gary Gray","",""],
+      ["8 Mile",2002,110,7.2,330,"Dr,Mu","Curtis Hanson","","Eight Mile"],
+      ["School of Rock",2003,109,7.2,335,"Co,Mu","Richard Linklater","","The School of Rock"],
+      ["Almost Famous",2000,122,7.9,295,"Ad,Co,Dr,Mu","Cameron Crowe","",""],
+      ["Sing Street",2016,106,7.9,105,"Co,Dr,Mu,Ro","John Carney","",""],
+      ["Once",2007,86,7.8,125,"Dr,Mu,Ro","John Carney","",""],
+      ["Begin Again",2013,104,7.4,162,"Co,Dr,Mu","John Carney","",""],
+      ["The Blues Brothers",1980,133,7.9,218,"Ac,Ad,Co,Mu,Ms","John Landis","",""],
+      ["This Is Spinal Tap",1984,82,7.9,148,"Co,Mu","Rob Reiner","","Spinal Tap"],
+      ["The Rocky Horror Picture Show",1975,100,7.4,168,"Co,Ho,Ms,Mu","Jim Sharman","","Rocky Horror"],
+      ["Little Shop of Horrors",1986,94,7.1,85,"Co,Ho,Ms,Mu","Frank Oz","",""],
+      ["Sweeney Todd: The Demon Barber of Fleet Street",2007,116,7.3,390,"Dr,Ho,Ms,Mu","Tim Burton","","Sweeney Todd"],
+      ["The Nightmare Before Christmas",1993,76,7.9,385,"An,Fa,Fn,Ms","Henry Selick","dis",""],
+      ["Corpse Bride",2005,77,7.4,310,"An,Dr,Fa,Fn,Ms","Tim Burton","",""],
+      ["The Phantom of the Opera",2004,143,7.2,132,"Dr,Ms,Mu,Ro","Joel Schumacher","","Phantom of the Opera"],
+      ["Hairspray",2007,117,6.7,138,"Co,Dr,Ms,Mu","Adam Shankman","",""],
+      ["Dreamgirls",2006,130,6.6,82,"Dr,Mu,Ms","Bill Condon","",""],
+      ["Burlesque",2010,119,6.4,95,"Dr,Mu,Ms,Ro","Steve Antin","",""],
+      ["Cabaret",1972,124,7.8,62,"Dr,Ms,Mu","Bob Fosse","",""],
+      ["All That Jazz",1979,123,7.8,36,"Dr,Ms,Mu","Bob Fosse","",""],
+      ["Fiddler on the Roof",1971,181,8.0,49,"Dr,Fa,Ms,Mu","Norman Jewison","",""],
+      ["My Fair Lady",1964,170,7.7,104,"Dr,Fa,Ms,Mu","George Cukor","bp",""],
+      ["Oliver!",1968,153,7.4,42,"Dr,Fa,Ms","Carol Reed","bp","Oliver"],
+      ["An American in Paris",1951,114,7.2,38,"Dr,Ms,Mu,Ro","Vincente Minnelli","bp",""],
+      ["Gigi",1958,115,6.6,25,"Co,Ms,Mu,Ro","Vincente Minnelli","bp",""],
+      ["The Umbrellas of Cherbourg",1964,91,7.8,34,"Dr,Ms,Mu,Ro","Jacques Demy","int","Les Parapluies de Cherbourg"],
+      ["Dancer in the Dark",2000,140,7.9,118,"Cr,Dr,Ms,Mu","Lars von Trier","",""],
+      ["Annie",1982,127,6.6,48,"Co,Dr,Fa,Ms","John Huston","",""],
+      ["Matilda the Musical",2022,117,7.0,45,"Co,Dr,Fa,Ms","Matthew Warchus","","Roald Dahl's Matilda the Musical"],
+      ["Rent",2005,135,6.8,65,"Dr,Ms,Mu,Ro","Chris Columbus","",""],
+      ["Across the Universe",2007,133,7.3,120,"Dr,Fn,Hi,Ms,Mu,Ro","Julie Taymor","",""],
+      ["Rocketman",2019,121,7.3,210,"Bi,Dr,Mu,Ms","Dexter Fletcher","",""],
+      ["Sound of Metal",2019,120,7.7,158,"Dr,Mu","Darius Marder","",""],
+      ["Green Room",2015,95,7.0,145,"Ho,Mu,Th","Jeremy Saulnier","a24",""],
+      ["Purple Rain",1984,111,6.5,28,"Dr,Mu,Ms","Albert Magnoli","",""],
+      ["A Hard Day's Night",1964,87,7.5,48,"Co,Ms,Mu","Richard Lester","",""],
+      ["Pink Floyd: The Wall",1982,95,8.0,88,"An,Dr,Fn,Mu,Ms","Alan Parker","","The Wall"],
+      ["Tenacious D in The Pick of Destiny",2006,94,6.8,132,"Ad,Co,Mu,Ms","Liam Lynch","","The Pick of Destiny"],
+      ["Sing",2016,108,7.1,195,"An,Co,Fa,Mu,Ms","Garth Jennings","","Sing 1"],
+      ["Sing 2",2021,110,7.4,95,"Ad,An,Co,Fa,Mu,Ms","Garth Jennings","",""],
+      ["Trolls",2016,92,6.5,112,"Ad,An,Co,Fa,Ms","Mike Mitchell","",""],
+      ["Frozen",2013,102,7.4,675,"Ad,An,Co,Fa,Fn,Ms","Chris Buck","dis","Frozen 1"],
+      ["Frozen II",2019,103,6.8,205,"Ad,An,Co,Fa,Fn,Ms","Chris Buck","dis","Frozen 2"],
+      ["Encanto",2021,102,7.2,265,"An,Co,Fa,Fn,Ms","Jared Bush","dis",""],
+      ["Moana",2016,107,7.6,390,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
+      ["Moana 2",2024,100,6.8,65,"Ad,An,Co,Fa,Fn,Ms","David G. Derrick Jr.","dis",""],
+      ["Tangled",2010,100,7.7,505,"Ad,An,Co,Fa,Fn,Ms","Nathan Greno","dis",""],
+      ["The Lion King",1994,88,8.5,1160,"Ad,An,Dr,Fa,Ms","Roger Allers","t250,dis",""],
+      ["Aladdin",1992,90,8.0,475,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
+      ["Beauty and the Beast",1991,84,8.0,485,"An,Fa,Fn,Ms,Ro","Gary Trousdale","dis",""],
+      ["The Little Mermaid",1989,83,7.6,295,"Ad,An,Fa,Fn,Ms","Ron Clements","dis",""],
+      ["Mulan",1998,87,7.7,325,"Ad,An,Fa,Ms","Tony Bancroft","dis",""],
+      ["Hercules",1997,93,7.3,260,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
+      ["Tarzan",1999,88,7.3,255,"Ad,An,Fa,Ms","Chris Buck","dis",""],
+      ["The Princess and the Frog",2009,97,7.1,162,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
+      ["The Prince of Egypt",1998,99,7.2,148,"Ad,An,Dr,Fa,Ms","Brenda Chapman","",""],
+      ["Coco",2017,105,8.4,615,"Ad,An,Dr,Fa,Mu,Ms","Lee Unkrich","t250,pix,dis",""],
+      ["Soul",2020,100,8.0,395,"Ad,An,Co,Dr,Fa,Mu","Pete Docter","pix,dis",""],
+      ["The Jungle Book",1967,78,7.6,198,"Ad,An,Fa,Ms","Wolfgang Reitherman","dis",""],
+      ["Snow White and the Seven Dwarfs",1937,83,7.6,220,"Ad,An,Fa,Fn,Ms","David Hand","dis","Snow White"],
+      ["Pinocchio",1940,88,7.5,165,"Ad,An,Co,Fa,Fn,Ms","Ben Sharpsteen","dis",""],
+      ["Fantasia",1940,125,7.7,106,"An,Fa,Fn,Mu","James Algar","dis",""],
+      ["Cinderella",1950,74,7.3,178,"An,Fa,Fn,Ms,Ro","Clyde Geronimi","dis",""],
+      ["Sleeping Beauty",1959,75,7.2,162,"An,Fa,Fn,Ms,Ro","Clyde Geronimi","dis",""],
+      ["The Greatest Hits",2024,94,6.5,14,"Dr,Fn,Mu,Ro","Ned Benson","tim",""],
+      ["Step Up",2006,104,6.5,126,"Cr,Dr,Mu,Ro","Anne Fletcher","",""],
+      ["Sister Act",1992,100,6.5,112,"Co,Cr,Fa,Mu","Emile Ardolino","",""],
+      ["Anastasia",1997,94,7.1,148,"Ad,An,Dr,Fa,Fn,Ms","Don Bluth","",""],
+      ["The Muppet Movie",1979,95,7.6,41,"Ad,Co,Fa,Ms","James Frawley","",""],
+      ["The Muppet Christmas Carol",1992,85,7.8,74,"Co,Dr,Fa,Fn,Ms","Brian Henson","dis",""],
+      ["South Park: Bigger, Longer & Uncut",1999,81,7.7,168,"An,Co,Fn,Ms","Trey Parker","",""],
+      ["Team America: World Police",2004,98,7.2,172,"Ac,Co,Ms","Trey Parker","",""],
+      ["RRR",2022,187,7.8,175,"Ac,Dr,Ms","S.S. Rajamouli","int",""],
+      ["Lagaan",2001,224,8.1,122,"Dr,Ms,Sp","Ashutosh Gowariker","int",""],
+
+      // --- MAJOR FRANCHISES (LOTR, STAR WARS, HARRY POTTER, MCU, PIRATES, ETC.) ---
+      ["The Lord of the Rings: The Fellowship of the Ring",2001,178,8.9,2040,"Ac,Ad,Dr,Fn","Peter Jackson","t250","LOTR 1|Fellowship of the Ring|Lord of the Rings 1"],
+      ["The Lord of the Rings: The Two Towers",2002,179,8.8,1820,"Ac,Ad,Dr,Fn","Peter Jackson","t250","LOTR 2|The Two Towers|Lord of the Rings 2"],
+      ["The Lord of the Rings: The Return of the King",2003,201,9.0,2010,"Ac,Ad,Dr,Fn","Peter Jackson","bp,t250","LOTR 3|Return of the King|Lord of the Rings 3"],
+      ["The Hobbit: An Unexpected Journey",2012,169,7.8,885,"Ad,Fn","Peter Jackson","","Hobbit 1"],
+      ["The Hobbit: The Desolation of Smaug",2013,161,7.8,715,"Ad,Fn","Peter Jackson","","Hobbit 2"],
+      ["The Hobbit: The Battle of the Five Armies",2014,144,7.4,580,"Ad,Fn","Peter Jackson","","Hobbit 3"],
+      ["Star Wars: Episode IV - A New Hope",1977,121,8.6,1470,"Ac,Ad,Fn,SF","George Lucas","t250,spc","Star Wars|Star Wars 4|A New Hope"],
+      ["Star Wars: Episode V - The Empire Strikes Back",1980,124,8.7,1400,"Ac,Ad,Fn,SF","Irvin Kershner","t250,spc","The Empire Strikes Back|Star Wars 5|Empire Strikes Back"],
+      ["Star Wars: Episode VI - Return of the Jedi",1983,131,8.3,1140,"Ac,Ad,Fn,SF","Richard Marquand","t250,spc","Return of the Jedi|Star Wars 6"],
+      ["Star Wars: Episode I - The Phantom Menace",1999,136,6.5,870,"Ac,Ad,Fn,SF","George Lucas","spc","The Phantom Menace|Star Wars 1"],
+      ["Star Wars: Episode II - Attack of the Clones",2002,142,6.6,770,"Ac,Ad,Fn,SF","George Lucas","spc","Attack of the Clones|Star Wars 2"],
+      ["Star Wars: Episode III - Revenge of the Sith",2005,140,7.6,860,"Ac,Ad,Fn,SF","George Lucas","spc","Revenge of the Sith|Star Wars 3"],
+      ["Star Wars: Episode VII - The Force Awakens",2015,138,7.8,985,"Ac,Ad,SF","J.J. Abrams","spc","The Force Awakens|Star Wars 7"],
+      ["Rogue One: A Star Wars Story",2016,133,7.8,700,"Ac,Ad,SF","Gareth Edwards","spc","Rogue One"],
+      ["Harry Potter and the Sorcerer's Stone",2001,152,7.6,875,"Ad,Fa,Fn","Chris Columbus","","Harry Potter 1|Harry Potter and the Philosopher's Stone"],
+      ["Harry Potter and the Chamber of Secrets",2002,161,7.4,710,"Ad,Fa,Fn","Chris Columbus","","Harry Potter 2"],
+      ["Harry Potter and the Prisoner of Azkaban",2004,142,7.9,705,"Ad,Fa,Fn","Alfonso Cuaron","tim","Harry Potter 3"],
+      ["Harry Potter and the Goblet of Fire",2005,157,7.7,695,"Ad,Fa,Fn","Mike Newell","","Harry Potter 4"],
+      ["Harry Potter and the Order of the Phoenix",2007,138,7.5,645,"Ac,Ad,Fa,Fn","David Yates","","Harry Potter 5"],
+      ["Harry Potter and the Half-Blood Prince",2009,153,7.6,610,"Ac,Ad,Fa,Fn","David Yates","","Harry Potter 6"],
+      ["Harry Potter and the Deathly Hallows: Part 1",2010,146,7.7,610,"Ad,Fa,Fn","David Yates","","Harry Potter 7"],
+      ["Harry Potter and the Deathly Hallows: Part 2",2011,130,8.1,965,"Ad,Fa,Fn","David Yates","t250","Harry Potter 8"],
+      ["Iron Man",2008,126,7.9,1150,"Ac,Ad,SF","Jon Favreau","sh,mcu","Iron Man 1"],
+      ["The Avengers",2012,143,8.0,1475,"Ac,SF","Joss Whedon","sh,mcu","Avengers 1"],
+      ["Captain America: The Winter Soldier",2014,136,7.7,915,"Ac,Ad,SF","Anthony Russo","sh,mcu","Winter Soldier"],
+      ["Guardians of the Galaxy",2014,121,8.0,1290,"Ac,Ad,Co,SF","James Gunn","sh,mcu,spc","Guardians of the Galaxy 1"],
+      ["Guardians of the Galaxy Vol. 2",2017,136,7.6,775,"Ac,Ad,Co,SF","James Gunn","sh,mcu,spc","Guardians of the Galaxy 2"],
+      ["Guardians of the Galaxy Vol. 3",2023,150,7.9,405,"Ac,Ad,Co,SF","James Gunn","sh,mcu,spc","Guardians of the Galaxy 3"],
+      ["Thor: Ragnarok",2017,130,7.9,830,"Ac,Ad,Co,SF","Taika Waititi","sh,mcu,spc","Thor 3"],
+      ["Black Panther",2018,134,7.3,855,"Ac,Ad,SF","Ryan Coogler","sh,mcu",""],
+      ["Avengers: Infinity War",2018,149,8.4,1235,"Ac,Ad,SF","Anthony Russo","t250,sh,mcu,spc","Infinity War"],
+      ["Avengers: Endgame",2019,181,8.4,1300,"Ac,Ad,Dr,SF","Anthony Russo","t250,sh,mcu,tim","Endgame"],
+      ["Spider-Man",2002,121,7.4,895,"Ac,Ad,SF","Sam Raimi","sh","Spiderman|Spider-Man 1"],
+      ["Spider-Man 2",2004,127,7.5,725,"Ac,Ad,SF","Sam Raimi","sh","Spiderman 2"],
+      ["Spider-Man: Homecoming",2017,133,7.4,735,"Ac,Ad,SF","Jon Watts","sh,mcu","Spiderman Homecoming"],
+      ["Spider-Man: No Way Home",2021,148,8.2,905,"Ac,Ad,Fn,SF","Jon Watts","t250,sh,mcu","No Way Home"],
+      ["Spider-Man: Into the Spider-Verse",2018,117,8.4,695,"Ac,Ad,An,SF","Bob Persichetti","t250,sh","Into the Spider-Verse|Spider-Verse 1"],
+      ["Spider-Man: Across the Spider-Verse",2023,140,8.6,410,"Ac,Ad,An,SF","Joaquim Dos Santos","t250,sh","Across the Spider-Verse|Spider-Verse 2"],
+      ["Logan",2017,137,8.1,855,"Ac,Dr,SF","James Mangold","t250,sh",""],
+      ["Deadpool",2016,108,8.0,1165,"Ac,Co,SF","Tim Miller","sh","Deadpool 1"],
+      ["Deadpool & Wolverine",2024,128,7.6,375,"Ac,Ad,Co,SF","Shawn Levy","sh,mcu","Deadpool 3"],
+      ["The Batman",2022,176,7.8,825,"Ac,Cr,Dr","Matt Reeves","sh",""],
+      ["Pirates of the Caribbean: The Curse of the Black Pearl",2003,143,8.1,1230,"Ac,Ad,Fn","Gore Verbinski","t250,dis","Pirates of the Caribbean|Pirates of the Caribbean 1"],
+      ["Pirates of the Caribbean: Dead Man's Chest",2006,151,7.4,775,"Ac,Ad,Fn","Gore Verbinski","dis","Pirates of the Caribbean 2|Dead Man's Chest"],
+      ["Pirates of the Caribbean: At World's End",2007,169,7.1,705,"Ac,Ad,Fn","Gore Verbinski","dis","Pirates of the Caribbean 3|At World's End"],
+      ["Raiders of the Lost Ark",1981,115,8.4,1050,"Ac,Ad","Steven Spielberg","t250","Indiana Jones 1|Indiana Jones and the Raiders of the Lost Ark"],
+      ["Indiana Jones and the Last Crusade",1989,127,8.2,825,"Ac,Ad","Steven Spielberg","t250","Indiana Jones 3|The Last Crusade"],
+      ["Indiana Jones and the Temple of Doom",1984,118,7.5,540,"Ac,Ad","Steven Spielberg","","Indiana Jones 2|Temple of Doom"],
+      ["Jurassic Park",1993,127,8.2,1085,"Ac,Ad,SF","Steven Spielberg","t250","Jurassic Park 1"],
+      ["Jurassic World",2015,124,6.9,690,"Ac,Ad,SF","Colin Trevorrow","",""],
+      ["Back to the Future",1985,116,8.5,1340,"Ad,Co,SF","Robert Zemeckis","t250,tim","Back to the Future 1"],
+      ["Back to the Future Part II",1989,108,7.8,635,"Ad,Co,SF","Robert Zemeckis","tim","Back to the Future 2"],
+      ["Back to the Future Part III",1990,118,7.4,495,"Ad,Co,SF,We","Robert Zemeckis","tim","Back to the Future 3"],
+      ["The Matrix",1999,136,8.7,2090,"Ac,SF","Lana Wachowski","t250","Matrix 1"],
+      ["The Matrix Reloaded",2003,138,7.2,635,"Ac,SF","Lana Wachowski","","Matrix 2"],
+      ["Terminator 2: Judgment Day",1991,137,8.6,1195,"Ac,Ad,SF","James Cameron","t250,tim","Terminator 2|T2"],
+      ["The Terminator",1984,107,8.1,940,"Ac,Ad,SF","James Cameron","t250,tim","Terminator 1"],
+      ["Avatar",2009,162,7.9,1405,"Ac,Ad,Fn,SF","James Cameron","spc","Avatar 1"],
+      ["Avatar: The Way of Water",2022,192,7.5,510,"Ac,Ad,Fn,SF","James Cameron","spc","Avatar 2"],
+      ["Dune",2021,155,8.0,895,"Ac,Ad,Dr,SF","Denis Villeneuve","spc","Dune Part One|Dune 1"],
+      ["Dune: Part Two",2024,166,8.5,535,"Ac,Ad,Dr,SF","Denis Villeneuve","t250,spc","Dune 2"],
+      ["Dune",1984,137,6.3,185,"Ac,Ad,SF","David Lynch","spc",""],
+      ["Mad Max: Fury Road",2015,120,8.1,1135,"Ac,Ad,SF","George Miller","t250","Fury Road"],
+      ["Furiosa: A Mad Max Saga",2024,148,7.5,240,"Ac,Ad,SF","George Miller","","Furiosa"],
+      ["Top Gun",1986,110,6.9,505,"Ac,Dr","Tony Scott","","Top Gun 1"],
+      ["Top Gun: Maverick",2022,130,8.2,730,"Ac,Dr","Joseph Kosinski","t250","Top Gun 2"],
+      ["Die Hard",1988,132,8.2,960,"Ac,Th","John McTiernan","t250","Die Hard 1"],
+      ["John Wick",2014,101,7.4,755,"Ac,Cr,Th","Chad Stahelski","","John Wick 1"],
+      ["John Wick: Chapter 2",2017,122,7.4,525,"Ac,Cr,Th","Chad Stahelski","","John Wick 2"],
+      ["John Wick: Chapter 3 - Parabellum",2019,130,7.4,435,"Ac,Cr,Th","Chad Stahelski","","John Wick 3"],
+      ["John Wick: Chapter 4",2023,169,7.7,355,"Ac,Cr,Th","Chad Stahelski","","John Wick 4"],
+      ["Mission: Impossible",1996,110,7.2,485,"Ac,Ad,Th","Brian De Palma","","Mission Impossible 1"],
+      ["Mission: Impossible - Fallout",2018,147,7.7,385,"Ac,Ad,Th","Christopher McQuarrie","","Mission Impossible Fallout"],
+      ["Casino Royale",2006,144,8.0,705,"Ac,Ad,Th","Martin Campbell","",""],
+      ["Skyfall",2012,143,7.8,740,"Ac,Th","Sam Mendes","",""],
+      ["The Bourne Identity",2002,119,7.9,585,"Ac,My,Th","Doug Liman","",""],
+      ["The Bourne Ultimatum",2007,115,8.0,660,"Ac,My,Th","Paul Greengrass","",""],
+      ["The Fast and the Furious",2001,106,6.8,425,"Ac,Cr,Th","Rob Cohen","","Fast and Furious 1"],
+      ["Fast Five",2011,130,7.3,415,"Ac,Cr,Th","Justin Lin","hei","Fast and Furious 5"],
+      ["The Hunger Games",2012,142,7.2,1025,"Ac,Ad,SF","Gary Ross","","Hunger Games 1"],
+      ["The Hunger Games: Catching Fire",2013,146,7.5,725,"Ac,Ad,SF","Francis Lawrence","","Catching Fire|Hunger Games 2"],
+      ["Twilight",2008,122,5.3,495,"Dr,Fn,Ro","Catherine Hardwicke","","Twilight 1"],
+      ["The Chronicles of Narnia: The Lion, the Witch and the Wardrobe",2005,143,6.9,435,"Ad,Fa,Fn","Andrew Adamson","dis","Narnia|Narnia 1"],
+
+      // --- SCI-FI, HORROR & THRILLER ---
+      ["Alien",1979,117,8.5,975,"Ho,SF","Ridley Scott","t250,spc","Alien 1"],
+      ["Aliens",1986,137,8.4,785,"Ac,Ad,SF","James Cameron","t250,spc","Alien 2"],
+      ["The Thing",1982,109,8.2,478,"Ho,My,SF","John Carpenter","t250",""],
+      ["Halloween",1978,91,7.7,315,"Ho,Th","John Carpenter","",""],
+      ["Jaws",1975,124,8.1,675,"Ad,My,Th","Steven Spielberg","t250",""],
+      ["E.T. the Extra-Terrestrial",1982,115,7.9,445,"Ad,Fa,SF","Steven Spielberg","","ET"],
+      ["Close Encounters of the Third Kind",1977,138,7.6,220,"Dr,SF","Steven Spielberg","",""],
+      ["Ex Machina",2014,108,7.7,605,"Dr,SF,Th","Alex Garland","a24",""],
+      ["Annihilation",2018,115,6.8,370,"Ad,Dr,Ho,SF","Alex Garland","",""],
+      ["Civil War",2024,109,7.0,195,"Ac,Ad,Th","Alex Garland","a24",""],
+      ["Her",2013,126,8.0,685,"Dr,Ro,SF","Spike Jonze","",""],
+      ["Children of Men",2006,109,7.9,535,"Ac,Dr,SF","Alfonso Cuaron","",""],
+      ["Gravity",2013,91,7.7,870,"Dr,SF,Th","Alfonso Cuaron","spc",""],
+      ["Roma",2018,135,7.7,172,"Dr","Alfonso Cuaron","int",""],
+      ["District 9",2009,112,7.9,725,"Ac,SF,Th","Neill Blomkamp","",""],
+      ["Moon",2009,97,7.8,385,"Dr,My,SF","Duncan Jones","spc",""],
+      ["Edge of Tomorrow",2014,113,7.9,750,"Ac,Ad,SF","Doug Liman","tim","Live Die Repeat"],
+      ["Donnie Darko",2001,113,8.0,860,"Dr,My,SF","Richard Kelly","tim",""],
+      ["Primer",2004,77,6.8,118,"Dr,SF,Th","Shane Carruth","tim",""],
+      ["Coherence",2013,89,7.2,150,"Dr,My,SF,Th","James Ward Byrkit","",""],
+      ["Starship Troopers",1997,129,7.3,325,"Ac,Ad,SF","Paul Verhoeven","spc",""],
+      ["RoboCop",1987,102,7.6,290,"Ac,Cr,SF","Paul Verhoeven","",""],
+      ["Total Recall",1990,113,7.5,360,"Ac,Ad,SF","Paul Verhoeven","spc",""],
+      ["The Fifth Element",1997,126,7.6,515,"Ac,Ad,SF","Luc Besson","spc",""],
+      ["Contact",1997,150,7.5,295,"Dr,My,SF","Robert Zemeckis","spc",""],
+      ["Apollo 13",1995,140,7.7,325,"Ad,Dr,Hi","Ron Howard","spc",""],
+      ["First Man",2018,141,7.3,205,"Bi,Dr,Hi","Damien Chazelle","spc",""],
+      ["Solaris",1972,167,8.0,104,"Dr,My,SF","Andrei Tarkovsky","spc,int",""],
+      ["Stalker",1979,162,8.1,148,"Dr,SF","Andrei Tarkovsky","t250,int",""],
+      ["The Exorcist",1973,122,8.1,465,"Ho","William Friedkin","t250",""],
+      ["Rosemary's Baby",1968,137,8.0,242,"Dr,Ho","Roman Polanski","",""],
+      ["Get Out",2017,104,7.8,720,"Ho,My,Th","Jordan Peele","",""],
+      ["Us",2019,116,6.8,350,"Ho,My,Th","Jordan Peele","",""],
+      ["Nope",2022,130,6.8,285,"Ho,My,SF","Jordan Peele","",""],
+      ["Hereditary",2018,127,7.3,405,"Dr,Ho,My","Ari Aster","a24",""],
+      ["Midsommar",2019,148,7.1,415,"Dr,Ho,My","Ari Aster","a24",""],
+      ["The Witch",2015,92,7.0,305,"Dr,Fn,Ho","Robert Eggers","a24","The VVitch"],
+      ["The Lighthouse",2019,109,7.4,265,"Dr,Fn,Ho","Robert Eggers","a24",""],
+      ["Nosferatu",2024,132,7.4,130,"Fn,Ho,My","Robert Eggers","",""],
+      ["Nosferatu",1922,94,7.9,108,"Fn,Ho","F.W. Murnau","int",""],
+      ["The Cabinet of Dr. Caligari",1920,76,8.0,72,"Ho,My,Th","Robert Wiene","int",""],
+      ["A Quiet Place",2018,90,7.5,605,"Dr,Ho,SF","John Krasinski","",""],
+      ["The Conjuring",2013,112,7.5,570,"Ho,My,Th","James Wan","",""],
+      ["Saw",2004,103,7.6,475,"Ho,My,Th","James Wan","",""],
+      ["Scream",1996,111,7.4,395,"Ho,My","Wes Craven","",""],
+      ["A Nightmare on Elm Street",1984,91,7.4,270,"Ho","Wes Craven","",""],
+      ["It",2017,135,7.3,625,"Ho","Andy Muschietti","",""],
+      ["The Sixth Sense",1999,107,8.2,1070,"Dr,My,Th","M. Night Shyamalan","t250",""],
+      ["Split",2016,117,7.3,560,"Ho,Th","M. Night Shyamalan","",""],
+      ["It Follows",2014,100,6.8,275,"Ho,My,Th","David Robert Mitchell","",""],
+      ["The Babadook",2014,94,6.8,250,"Dr,Ho,My","Jennifer Kent","",""],
+      ["Talk to Me",2022,95,7.1,155,"Ho,Th","Danny Philippou","a24",""],
+      ["Longlegs",2024,101,6.7,155,"Cr,Ho,Th","Osgood Perkins","",""],
+      ["The Substance",2024,141,7.3,195,"Dr,Ho,SF","Coralie Fargeat","",""],
+      ["Smile",2022,115,6.5,190,"Ho,My,Th","Parker Finn","",""],
+      ["28 Days Later",2002,113,7.5,460,"Dr,Ho,SF","Danny Boyle","",""],
+      ["Train to Busan",2016,118,7.6,265,"Ac,Ho,Th","Yeon Sang-ho","int",""],
+      ["Let the Right One In",2008,114,7.9,230,"Dr,Fn,Ho","Tomas Alfredson","int","Lat den ratte komma in"],
+      ["The Others",2001,101,7.6,395,"Ho,My,Th","Alejandro Amenabar","",""],
+      ["Sinister",2012,110,6.8,285,"Ho,My,Th","Scott Derrickson","",""],
+      ["Nightcrawler",2014,117,7.8,590,"Cr,Dr,Th","Dan Gilroy","",""],
+      ["Drive",2011,100,7.8,715,"Ac,Dr","Nicolas Winding Refn","",""],
+      ["Uncut Gems",2019,135,7.4,325,"Cr,Dr,Th","Benny Safdie","a24",""],
+      ["Good Time",2017,102,7.3,155,"Cr,Dr,Th","Benny Safdie","a24",""],
+      ["Everything Everywhere All at Once",2022,139,7.8,555,"Ac,Ad,Co,SF","Daniel Kwan","bp,a24","EEAAO"],
+      ["Past Lives",2023,105,7.8,145,"Dr,Ro","Celine Song","a24",""],
+      ["Aftersun",2022,102,7.6,125,"Dr","Charlotte Wells","a24",""],
+      ["Room",2015,118,8.1,460,"Dr,Th","Lenny Abrahamson","a24,t250",""],
+      ["Minari",2020,115,7.4,105,"Dr","Lee Isaac Chung","a24",""],
+      ["The Iron Claw",2023,132,7.6,115,"Bi,Dr,Sp","Sean Durkin","a24",""],
+      ["Marcel the Shell with Shoes On",2021,90,7.7,42,"An,Co,Dr,Fa","Dean Fleischer Camp","a24",""],
+      ["Eighth Grade",2018,93,7.4,86,"Co,Dr","Bo Burnham","a24",""],
+      ["Spring Breakers",2012,94,5.3,152,"Cr,Dr","Harmony Korine","a24",""],
+      ["Swiss Army Man",2016,97,7.0,145,"Co,Dr,Fn","Daniel Kwan","a24",""],
+
+      // --- PIXAR, DREAMWORKS, STUDIO GHIBLI & ANIME ---
+      ["Toy Story",1995,81,8.3,1090,"Ad,An,Co,Fa","John Lasseter","t250,pix,dis","Toy Story 1"],
+      ["Toy Story 2",1999,92,7.9,630,"Ad,An,Co,Fa","John Lasseter","pix,dis",""],
+      ["Toy Story 3",2010,103,8.3,905,"Ad,An,Co,Fa","Lee Unkrich","t250,pix,dis",""],
+      ["Toy Story 4",2019,100,7.7,290,"Ad,An,Co,Fa","Josh Cooley","pix,dis",""],
+      ["Finding Nemo",2003,100,8.2,1135,"Ad,An,Co,Fa","Andrew Stanton","t250,pix,dis",""],
+      ["Finding Dory",2016,97,7.2,310,"Ad,An,Co,Fa","Andrew Stanton","pix,dis",""],
+      ["WALL-E",2008,98,8.4,1225,"Ad,An,Fa,SF","Andrew Stanton","t250,pix,dis,spc","Wall E|Walle"],
+      ["The Incredibles",2004,115,8.0,830,"Ac,Ad,An,Fa","Brad Bird","t250,pix,dis,sh","Incredibles 1"],
+      ["Incredibles 2",2018,118,7.5,345,"Ac,Ad,An,Fa","Brad Bird","pix,dis,sh",""],
+      ["Ratatouille",2007,111,8.1,845,"Ad,An,Co,Fa","Brad Bird","t250,pix,dis",""],
+      ["The Iron Giant",1999,86,8.1,232,"Ac,Ad,An,SF","Brad Bird","t250",""],
+      ["Up",2009,96,8.3,1150,"Ad,An,Co,Fa","Pete Docter","t250,pix,dis",""],
+      ["Monsters, Inc.",2001,92,8.1,995,"Ad,An,Co,Fa","Pete Docter","t250,pix,dis","Monsters Inc"],
+      ["Inside Out",2015,95,8.1,825,"Ad,An,Co,Fa","Pete Docter","t250,pix,dis","Inside Out 1"],
+      ["Inside Out 2",2024,96,7.6,175,"Ad,An,Co,Fa","Kelsey Mann","pix,dis",""],
+      ["Cars",2006,117,7.2,485,"Ad,An,Co,Fa,Sp","John Lasseter","pix,dis","Cars 1"],
+      ["Brave",2012,93,7.1,450,"Ac,Ad,An,Fa","Mark Andrews","pix,dis",""],
+      ["Luca",2021,95,7.4,200,"Ad,An,Co,Fa","Enrico Casarosa","pix,dis",""],
+      ["Turning Red",2022,100,7.0,162,"Ad,An,Co,Fa","Domee Shi","pix,dis",""],
+      ["Elemental",2023,101,7.0,145,"Ad,An,Co,Fa,Ro","Peter Sohn","pix,dis",""],
+      ["Zootopia",2016,108,8.0,565,"Ad,An,Co,Cr,Fa","Byron Howard","dis","Zootropolis"],
+      ["Big Hero 6",2014,102,7.8,515,"Ac,Ad,An,Fa","Don Hall","dis,sh",""],
+      ["Wreck-It Ralph",2012,101,7.7,465,"Ad,An,Co,Fa","Rich Moore","dis",""],
+      ["Lilo & Stitch",2002,85,7.3,215,"Ad,An,Co,Fa,SF","Dean DeBlois","dis","Lilo and Stitch"],
+      ["The Emperor's New Groove",2000,78,7.4,230,"Ad,An,Co,Fa","Mark Dindal","dis",""],
+      ["Shrek",2001,90,7.9,750,"Ad,An,Co,Fa,Fn","Andrew Adamson","","Shrek 1"],
+      ["Shrek 2",2004,93,7.3,525,"Ad,An,Co,Fa,Fn","Andrew Adamson","",""],
+      ["Shrek the Third",2007,93,6.1,340,"Ad,An,Co,Fa,Fn","Chris Miller","","Shrek 3"],
+      ["Shrek Forever After",2010,93,6.3,230,"Ad,An,Co,Fa,Fn","Mike Mitchell","","Shrek 4"],
+      ["Puss in Boots: The Last Wish",2022,102,7.8,195,"Ad,An,Co,Fa,Fn","Joel Crawford","","Puss in Boots 2"],
+      ["How to Train Your Dragon",2010,98,8.1,825,"Ac,Ad,An,Fa,Fn","Dean DeBlois","t250",""],
+      ["Kung Fu Panda",2008,92,7.6,550,"Ac,Ad,An,Co,Fa","Mark Osborne","","Kung Fu Panda 1"],
+      ["Madagascar",2005,86,6.9,450,"Ad,An,Co,Fa","Eric Darnell","",""],
+      ["Megamind",2010,95,7.3,310,"Ac,An,Co,Fa,SF","Tom McGrath","sh",""],
+      ["The Wild Robot",2024,102,8.2,115,"An,Fa,SF","Chris Sanders","",""],
+      ["Despicable Me",2010,95,7.6,590,"Ad,An,Co,Fa","Pierre Coffin","","Despicable Me 1"],
+      ["The Lego Movie",2014,100,7.7,395,"Ac,Ad,An,Co,Fa","Phil Lord","",""],
+      ["Coraline",2009,100,7.8,275,"An,Dr,Fa,Fn,Ho","Henry Selick","",""],
+      ["Klaus",2019,96,8.2,198,"Ad,An,Co,Fa","Sergio Pablos","t250",""],
+      ["The Mitchells vs. the Machines",2021,114,7.6,135,"Ad,An,Co,Fa,SF","Mike Rianda","",""],
+      ["Paddington",2014,95,7.3,125,"Ad,Co,Fa","Paul King","","Paddington 1"],
+      ["Paddington 2",2017,103,7.8,98,"Ad,Co,Fa","Paul King","",""],
+      ["Spirited Away",2001,125,8.6,870,"Ad,An,Fa,Fn","Hayao Miyazaki","t250,ghi,ani,int","Sen to Chihiro no Kamikakushi"],
+      ["Princess Mononoke",1997,134,8.3,445,"Ac,Ad,An,Fn","Hayao Miyazaki","t250,ghi,ani,int","Mononoke-hime"],
+      ["Howl's Moving Castle",2004,119,8.2,460,"Ad,An,Fa,Fn","Hayao Miyazaki","t250,ghi,ani,int",""],
+      ["My Neighbor Totoro",1988,86,8.1,390,"An,Co,Fa,Fn","Hayao Miyazaki","t250,ghi,ani,int","Totoro"],
+      ["Kiki's Delivery Service",1989,103,7.8,172,"Ad,An,Fa,Fn","Hayao Miyazaki","ghi,ani,int",""],
+      ["Nausicaä of the Valley of the Wind",1984,117,8.0,185,"Ad,An,SF","Hayao Miyazaki","ghi,ani,int","Nausicaa"],
+      ["Castle in the Sky",1986,125,8.0,185,"Ad,An,Fa,Fn","Hayao Miyazaki","ghi,ani,int","Laputa"],
+      ["Porco Rosso",1992,94,7.7,108,"Ad,An,Co,Fn","Hayao Miyazaki","ghi,ani,int",""],
+      ["Ponyo",2008,101,7.6,165,"Ad,An,Fa,Fn","Hayao Miyazaki","ghi,ani,int",""],
+      ["The Wind Rises",2013,126,7.8,102,"An,Bi,Dr","Hayao Miyazaki","ghi,ani,int",""],
+      ["The Boy and the Heron",2023,124,7.4,95,"Ad,An,Dr,Fn","Hayao Miyazaki","ghi,ani,int",""],
+      ["Grave of the Fireflies",1988,89,8.5,328,"An,Dr,Wa","Isao Takahata","t250,ghi,ani,int","Hotaru no haka"],
+      ["The Tale of the Princess Kaguya",2013,137,8.0,55,"Ad,An,Dr,Fn","Isao Takahata","ghi,ani,int",""],
+      ["Whisper of the Heart",1995,111,7.8,76,"An,Dr,Fa,Ro","Yoshifumi Kondo","ghi,ani,int",""],
+      ["Your Name.",2016,106,8.4,335,"An,Dr,Fn,Ro","Makoto Shinkai","t250,ani,int,tim","Your Name|Kimi no Na wa"],
+      ["Weathering with You",2019,112,7.5,62,"An,Dr,Fn,Ro","Makoto Shinkai","ani,int",""],
+      ["Suzume",2022,122,7.6,55,"Ac,Ad,An,Fn","Makoto Shinkai","ani,int",""],
+      ["Akira",1988,124,8.0,210,"Ac,An,Dr,SF","Katsuhiro Otomo","ani,int",""],
+      ["Ghost in the Shell",1995,83,7.9,160,"Ac,An,Cr,SF","Mamoru Oshii","ani,int",""],
+      ["Perfect Blue",1997,81,8.0,102,"An,Cr,Dr,My,Th","Satoshi Kon","ani,int",""],
+      ["Paprika",2006,90,7.7,98,"An,Dr,Fn,My,SF","Satoshi Kon","ani,int",""],
+      ["Tokyo Godfathers",2003,92,7.8,48,"Ad,An,Co,Dr","Satoshi Kon","ani,int",""],
+      ["A Silent Voice",2016,130,8.1,108,"An,Dr","Naoko Yamada","ani,int","Koe no Katachi"],
+      ["Wolf Children",2012,117,8.1,52,"An,Dr,Fa,Fn","Mamoru Hosoda","ani,int",""],
+      ["The Girl Who Leapt Through Time",2006,98,7.7,72,"Ad,An,Co,Dr,SF","Mamoru Hosoda","ani,int,tim",""],
+      ["Persepolis",2007,96,8.0,100,"An,Bi,Dr","Marjane Satrapi","int",""],
+      ["Flow",2024,85,7.9,32,"Ad,An,Fa,Fn","Gints Zilbalodis","int",""],
+
+      // --- INTERNATIONAL WORLD CINEMA GEMS ---
+      ["Seven Samurai",1954,207,8.6,375,"Ac,Dr","Akira Kurosawa","t250,int","Shichinin no samurai"],
+      ["Rashomon",1950,88,8.2,185,"Cr,Dr,My","Akira Kurosawa","t250,int",""],
+      ["Ikiru",1952,143,8.3,90,"Dr","Akira Kurosawa","t250,int",""],
+      ["Ran",1985,162,8.2,138,"Ac,Dr,Wa","Akira Kurosawa","t250,int",""],
+      ["High and Low",1963,143,8.4,56,"Cr,Dr,My,Th","Akira Kurosawa","t250,int",""],
+      ["Yojimbo",1961,110,8.2,135,"Ac,Dr,Th","Akira Kurosawa","t250,int",""],
+      ["Harakiri",1962,133,8.6,72,"Ac,Dr,My","Masaki Kobayashi","t250,int","Seppuku"],
+      ["Tokyo Story",1953,136,8.1,72,"Dr","Yasujiro Ozu","int",""],
+      ["Drive My Car",2021,179,7.5,72,"Dr","Ryusuke Hamaguchi","int",""],
+      ["Shoplifters",2018,121,7.9,88,"Cr,Dr","Hirokazu Kore-eda","int",""],
+      ["Godzilla Minus One",2023,124,7.7,155,"Ac,Ad,Dr,SF","Takashi Yamazaki","int",""],
+      ["Oldboy",2003,120,8.3,650,"Ac,Dr,My,Th","Park Chan-wook","t250,int",""],
+      ["The Handmaiden",2016,145,8.1,180,"Dr,Ro,Th","Park Chan-wook","t250,int","Ah-ga-ssi"],
+      ["Decision to Leave",2022,139,7.3,58,"Cr,Dr,My,Ro","Park Chan-wook","int",""],
+      ["Memories of Murder",2003,131,8.1,228,"Cr,Dr,My,Th","Bong Joon Ho","t250,int","Salinui chueok"],
+      ["Burning",2018,148,7.5,88,"Dr,My,Th","Lee Chang-dong","int",""],
+      ["In the Mood for Love",2000,98,8.1,172,"Dr,Ro","Wong Kar-wai","t250,int","Fa yeung nin wah"],
+      ["Chungking Express",1994,102,8.0,98,"Co,Cr,Dr,Ro","Wong Kar-wai","int",""],
+      ["Amélie",2001,122,8.3,805,"Co,Ro","Jean-Pierre Jeunet","t250,int","Amelie|Le Fabuleux Destin d'Amelie Poulain"],
+      ["La Haine",1995,98,8.1,205,"Cr,Dr","Mathieu Kassovitz","t250,int",""],
+      ["Portrait of a Lady on Fire",2019,122,8.1,115,"Dr,Ro","Celine Sciamma","int","Portrait de la jeune fille en feu"],
+      ["Anatomy of a Fall",2023,151,7.7,155,"Cr,Dr,Th","Justine Triet","int","Anatomie d'une chute"],
+      ["The 400 Blows",1959,99,8.1,132,"Cr,Dr","Francois Truffaut","t250,int","Les Quatre Cents Coups"],
+      ["Breathless",1960,90,7.7,90,"Cr,Dr","Jean-Luc Godard","int","A bout de souffle"],
+      ["The Lives of Others",2006,137,8.4,418,"Dr,My,Th","Florian Henckel von Donnersmarck","t250,int","Das Leben der Anderen"],
+      ["Downfall",2004,156,8.2,380,"Bi,Dr,Hi,Wa","Oliver Hirschbiegel","t250,int","Der Untergang"],
+      ["Das Boot",1981,149,8.4,270,"Dr,Wa","Wolfgang Petersen","t250,int",""],
+      ["Run Lola Run",1998,81,7.6,208,"Ac,Cr,Th","Tom Tykwer","int,tim","Lola rennt"],
+      ["All Quiet on the Western Front",2022,148,7.8,265,"Ac,Dr,Wa","Edward Berger","int","Im Westen nichts Neues"],
+      ["The Zone of Interest",2023,105,7.4,108,"Dr,Hi,Wa","Jonathan Glazer","int",""],
+      ["Another Round",2020,117,7.7,195,"Co,Dr","Thomas Vinterberg","int","Druk"],
+      ["The Hunt",2012,115,8.3,372,"Dr","Thomas Vinterberg","t250,int","Jagten"],
+      ["The Worst Person in the World",2021,128,7.7,108,"Co,Dr,Ro","Joachim Trier","int","Verdens verste menneske"],
+      ["The Seventh Seal",1957,96,8.1,202,"Dr,Fn","Ingmar Bergman","t250,int","Det sjunde inseglet"],
+      ["Persona",1966,83,8.1,135,"Dr,Th","Ingmar Bergman","t250,int",""],
+      ["Wild Strawberries",1957,91,8.1,118,"Dr,Ro","Ingmar Bergman","t250,int",""],
+      ["Pan's Labyrinth",2006,118,8.2,715,"Dr,Fn,Wa","Guillermo del Toro","t250,int","El laberinto del fauno"],
+      ["The Shape of Water",2017,123,7.3,455,"Dr,Fn,Ro","Guillermo del Toro","bp",""],
+      ["The Secret in Their Eyes",2009,129,8.2,228,"Dr,My,Ro,Th","Juan Jose Campanella","t250,int","El secreto de sus ojos"],
+      ["Wild Tales",2014,122,8.1,222,"Co,Dr,Th","Damian Szifron","t250,int","Relatos salvajes"],
+      ["Amores Perros",2000,154,8.1,258,"Dr,Th","Alejandro G. Inarritu","t250,int",""],
+      ["Y Tu Mamá También",2001,106,7.7,138,"Dr","Alfonso Cuaron","int","Y Tu Mama Tambien"],
+      ["8½",1963,138,8.0,128,"Dr","Federico Fellini","int","8 1/2|Otto e mezzo"],
+      ["La Dolce Vita",1960,174,8.0,79,"Co,Dr","Federico Fellini","int",""],
+      ["Bicycle Thieves",1948,89,8.3,178,"Dr","Vittorio De Sica","t250,int","Ladri di biciclette"],
+      ["A Separation",2011,123,8.3,262,"Dr","Asghar Farhadi","t250,int","Jodaeiye Nader az Simin"],
+      ["Capernaum",2018,126,8.4,108,"Dr","Nadine Labaki","t250,int",""],
+      ["3 Idiots",2009,170,8.4,445,"Co,Dr","Rajkumar Hirani","t250,int","Three Idiots"],
+      ["Dangal",2016,161,8.3,218,"Ac,Bi,Dr,Sp","Nitesh Tiwari","t250,int",""],
+      ["Come and See",1985,142,8.4,104,"Dr,Th,Wa","Elem Klimov","t250,int","Idi i smotri"],
+      ["Three Colors: Blue",1993,94,7.9,110,"Dr,Mu,My","Krzysztof Kieslowski","int","Trois couleurs: Bleu"],
+      ["Three Colors: Red",1994,99,8.1,112,"Dr,My,Ro","Krzysztof Kieslowski","int","Trois couleurs: Rouge"],
+      ["The Raid",2011,101,7.6,225,"Ac,Cr,Th","Gareth Evans","int","The Raid: Redemption"],
+      ["Ip Man",2008,106,8.0,238,"Ac,Bi,Dr","Wilson Yip","int",""],
+      ["Zwartboek",2006,145,7.7,80,"Dr,Th,Wa","Paul Verhoeven","int","Black Book"],
+      ["Spoorloos",1988,107,7.7,45,"My,Th","George Sluizer","int","The Vanishing"],
+      ["Soldaat van Oranje",1977,153,7.7,14,"Dr,Th,Wa","Paul Verhoeven","int","Soldier of Orange"],
+
+      // --- NICHE & CULT SCI-FI, HORROR & THRILLER (LOW-TO-MID IMDb REVIEWS) ---
+      ["Gattaca",1997,106,7.7,325,"Dr,SF,Th","Andrew Niccol","",""],
+      ["Dark City",1998,100,7.6,205,"Fn,My,SF","Alex Proyas","",""],
+      ["Sunshine",2007,107,7.2,265,"SF,Th","Danny Boyle","spc",""],
+      ["Predestination",2014,97,7.4,320,"Ac,Dr,SF","Michael Spierig","tim",""],
+      ["Upgrade",2018,100,7.5,220,"Ac,SF,Th","Leigh Whannell","",""],
+      ["Timecrimes",2007,92,7.1,68,"Ho,My,SF","Nacho Vigalondo","int,tim","Los cronocrimenes"],
+      ["Aniara",2018,106,6.3,22,"Dr,SF","Pella Kagerman","spc,int",""],
+      ["Prospect",2018,100,6.3,26,"Dr,SF,Th","Christopher Caldwell","spc",""],
+      ["Under the Skin",2013,108,6.3,165,"Dr,Ho,My,SF","Jonathan Glazer","a24",""],
+      ["After Yang",2021,96,6.7,32,"Dr,SF","Kogonada","a24",""],
+      ["Possessor",2020,103,6.5,48,"Ho,My,SF","Brandon Cronenberg","",""],
+      ["A Scanner Darkly",2006,100,7.0,118,"An,Cr,Dr,SF","Richard Linklater","",""],
+      ["Silent Running",1972,89,6.6,31,"Ad,Dr,SF","Douglas Trumbull","spc",""],
+      ["Soylent Green",1973,97,7.0,72,"Cr,My,SF","Richard Fleischer","",""],
+      ["Invasion of the Body Snatchers",1978,115,7.4,68,"Ho,SF","Philip Kaufman","",""],
+      ["They Live",1988,94,7.2,145,"Ac,Ho,SF","John Carpenter","",""],
+      ["Videodrome",1983,87,7.2,108,"Ho,SF,Th","David Cronenberg","",""],
+      ["The Fly",1986,96,7.6,205,"Dr,Ho,SF","David Cronenberg","",""],
+      ["eXistenZ",1999,97,6.8,108,"Ho,My,SF","David Cronenberg","",""],
+      ["Cure",1997,111,7.5,38,"Cr,Ho,My","Kiyoshi Kurosawa","int","Kyua"],
+      ["Audition",1999,115,7.1,88,"Dr,Ho,My","Takashi Miike","int","Odishon"],
+      ["Hausu",1977,88,7.3,36,"Co,Ho","Nobuhiko Obayashi","int","House"],
+      ["Possession",1981,124,7.3,58,"Dr,Ho","Andrzej Zulawski","int",""],
+      ["Suspiria",1977,98,7.3,102,"Ho","Dario Argento","int",""],
+      ["Eyes Without a Face",1960,90,7.6,36,"Dr,Ho","Georges Franju","int","Les Yeux sans visage"],
+      ["The Wicker Man",1973,88,7.5,95,"Ho,My,Th","Robin Hardy","",""],
+      ["Don't Look Now",1973,110,7.1,64,"Dr,Ho,Th","Nicolas Roeg","",""],
+      ["Lake Mungo",2008,87,6.3,32,"Dr,Ho,My","Joel Anderson","",""],
+      ["The Wailing",2016,156,7.4,86,"Dr,Ho,My","Na Hong-jin","int","Goksung"],
+      ["I Saw the Devil",2010,144,7.8,150,"Ac,Cr,Th","Kim Jee-woon","int",""],
+      ["Rec",2007,78,7.4,195,"Ho,My,Th","Jaume Balaguero","int","[REC]"],
+      ["The Orphanage",2007,105,7.4,162,"Dr,Ho,My","J.A. Bayona","int","El orfanato"],
+      ["Raw",2016,99,7.0,88,"Dr,Ho","Julia Ducournau","int","Grave"],
+      ["Titane",2021,108,6.5,64,"Dr,Ho,SF","Julia Ducournau","int",""],
+      ["Saint Maud",2019,84,6.7,54,"Dr,Ho,My","Rose Glass","a24",""],
+      ["Bone Tomahawk",2015,132,7.1,122,"Dr,Ho,We","S. Craig Zahler","",""],
+      ["Barbarian",2022,102,7.0,192,"Ho,My,Th","Zach Cregger","",""],
+      ["Pearl",2022,103,7.0,104,"Dr,Ho,Th","Ti West","a24",""],
+      ["X",2022,105,6.5,158,"Ho,My,Th","Ti West","a24",""],
+      ["The Menu",2022,107,7.2,375,"Co,Ho,Th","Mark Mylod","",""],
+      ["Ready or Not",2019,95,6.9,185,"Ac,Co,Ho","Matt Bettinelli-Olpin","",""],
+      ["The Cabin in the Woods",2011,95,7.0,455,"Ho,My,Th","Drew Goddard","",""],
+      ["Tigers Are Not Afraid",2017,83,7.0,14,"Dr,Fn,Ho","Issa Lopez","int","Vuelven"],
+      ["The Innocents",2021,117,7.0,28,"Dr,Ho,My","Eskil Vogt","int","De uskyldige"],
+      ["When Evil Lurks",2023,99,7.0,42,"Ho","Demian Rugna","int","Cuando acecha la maldad"],
+      ["Oddity",2024,98,6.7,34,"Ho,Th","Damian Mc Carthy","",""],
+
+      // --- NICHE & CULT COMEDY, MUSICALS & ROMANCE ---
+      ["Withnail & I",1987,107,7.6,48,"Co,Dr","Bruce Robinson","","Withnail and I"],
+      ["Four Lions",2010,97,7.3,82,"Co,Cr,Dr","Chris Morris","",""],
+      ["The Death of Stalin",2017,107,7.3,128,"Co,Dr,Hi","Armando Iannucci","",""],
+      ["In the Loop",2009,106,7.4,58,"Co","Armando Iannucci","",""],
+      ["Clue",1985,94,7.3,108,"Co,Cr,My","Jonathan Lynn","",""],
+      ["Office Space",1999,89,7.6,285,"Co","Mike Judge","",""],
+      ["Idiocracy",2006,84,6.5,198,"Ad,Co,SF","Mike Judge","",""],
+      ["Tampopo",1985,114,7.9,26,"Co","Juzo Itami","int",""],
+      ["Best in Show",2000,90,7.5,64,"Co","Christopher Guest","",""],
+      ["Waiting for Guffman",1996,84,7.4,28,"Co","Christopher Guest","",""],
+      ["Hot Rod",2007,88,6.7,92,"Co","Akiva Schaffer","",""],
+      ["Popstar: Never Stop Never Stopping",2016,87,6.7,68,"Co,Mu","Akiva Schaffer","","Popstar"],
+      ["Napoleon Dynamite",2004,96,7.0,235,"Co","Jared Hess","",""],
+      ["Submarine",2010,97,7.3,94,"Co,Dr,Ro","Richard Ayoade","",""],
+      ["The Double",2013,93,6.5,58,"Co,Dr,Th","Richard Ayoade","",""],
+      ["Chef",2014,114,7.3,225,"Ad,Co,Dr","Jon Favreau","",""],
+      ["The Station Agent",2003,89,7.6,72,"Co,Dr","Tom McCarthy","",""],
+      ["Lars and the Real Girl",2007,106,7.3,162,"Co,Dr,Ro","Craig Gillespie","",""],
+      ["Safety Not Guaranteed",2012,86,6.9,138,"Co,Dr,Ro","Colin Trevorrow","tim",""],
+      ["Me and Earl and the Dying Girl",2015,105,7.7,145,"Co,Dr","Alfonso Gomez-Rejon","",""],
+      ["Booksmart",2019,102,7.1,132,"Co","Olivia Wilde","",""],
+      ["Bottoms",2023,91,6.7,58,"Co","Emma Seligman","",""],
+      ["Shiva Baby",2020,77,7.1,42,"Co,Dr","Emma Seligman","",""],
+      ["Rye Lane",2023,82,7.2,24,"Co,Dr,Ro","Raine Allen-Miller","",""],
+      ["Theater Camp",2023,92,6.9,21,"Co,Mu","Molly Gordon","",""],
+      ["Hedwig and the Angry Inch",2001,95,7.7,36,"Co,Dr,Mu,Ms","John Cameron Mitchell","",""],
+      ["Phantom of the Paradise",1974,92,7.4,22,"Co,Dr,Fn,Ho,Mu,Ms","Brian De Palma","",""],
+      ["The Commitments",1991,118,7.6,38,"Co,Dr,Mu","Alan Parker","",""],
+      ["Control",2007,122,7.6,68,"Bi,Dr,Mu","Anton Corbijn","",""],
+      ["Frank",2014,95,6.9,84,"Co,Dr,Mu","Lenny Abrahamson","",""],
+      ["Annette",2021,141,6.3,28,"Dr,Ms,Mu,Ro","Leos Carax","",""],
+      ["Cyrano",2021,123,6.4,24,"Dr,Ms,Ro","Joe Wright","",""],
+      ["Newsies",1992,121,6.9,26,"Dr,Fa,Hi,Ms","Kenny Ortega","dis",""],
+      ["Repo! The Genetic Opera",2008,98,6.5,38,"Ho,Ms,SF","Darren Lynn Bousman","",""],
+      ["The Last Five Years",2014,94,5.9,16,"Co,Dr,Ms,Mu,Ro","Richard LaGravenese","",""],
+      ["Labyrinth",1986,101,7.3,152,"Ad,Fa,Fn,Ms","Jim Henson","",""],
+      ["Brief Encounter",1945,86,8.0,45,"Dr,Ro","David Lean","",""],
+      ["Blue Valentine",2010,112,7.3,212,"Dr,Ro","Derek Cianfrance","",""],
+      ["Weekend",2011,97,7.6,34,"Dr,Ro","Andrew Haigh","",""],
+      ["All of Us Strangers",2023,105,7.6,68,"Dr,Fn,Ro","Andrew Haigh","",""],
+      ["Columbus",2017,104,7.2,28,"Dr","Kogonada","",""],
+      ["Short Term 12",2013,96,7.9,98,"Dr","Destin Daniel Cretton","",""],
+      ["The Farewell",2019,100,7.5,72,"Co,Dr","Lulu Wang","a24",""],
+      ["C'mon C'mon",2021,109,7.4,34,"Dr","Mike Mills","a24",""],
+      ["Leave No Trace",2018,109,7.1,58,"Dr","Debra Granik","",""],
+      ["The Quiet Girl",2022,95,7.7,22,"Dr","Colm Bairead","int","An Cailin Ciuin"],
+      ["Close",2022,104,7.8,34,"Dr","Lukas Dhont","int",""],
+      ["Petite Maman",2021,72,7.4,24,"Dr,Fn","Celine Sciamma","int",""],
+      ["Oslo, August 31st",2011,95,7.6,28,"Dr","Joachim Trier","int","Oslo, 31. august"],
+      ["A Ghost Story",2017,92,6.8,84,"Dr,Fn,Ro","David Lowery","a24",""],
+      ["The Fall",2006,117,7.8,132,"Ad,Dr,Fn","Tarsem Singh","",""],
+
+      // --- NICHE WESTERNS, SPORTS, CRIME, NOIR & WAR ---
+      ["High Plains Drifter",1973,105,7.4,54,"Dr,My,We","Clint Eastwood","",""],
+      ["The Outlaw Josey Wales",1976,135,7.8,82,"We","Clint Eastwood","",""],
+      ["Tombstone",1993,130,7.8,172,"Ac,Bi,Dr,We","George P. Cosmatos","",""],
+      ["3:10 to Yuma",2007,122,7.7,335,"Ac,Cr,Dr,We","James Mangold","",""],
+      ["True Grit",2010,110,7.6,360,"Dr,We","Joel Coen","",""],
+      ["Hell or High Water",2016,102,7.6,255,"Cr,Dr,Th,We","David Mackenzie","hei",""],
+      ["Dead Man",1995,121,7.5,102,"Ad,Dr,Fn,We","Jim Jarmusch","",""],
+      ["McCabe & Mrs. Miller",1971,120,7.6,28,"Dr,We","Robert Altman","",""],
+      ["Meek's Cutoff",2010,104,6.5,18,"Dr,We","Kelly Reichardt","",""],
+      ["Slow West",2015,84,6.9,54,"Ac,Dr,Th,We","John Maclean","a24",""],
+      ["The Ox-Bow Incident",1943,75,8.0,24,"Dr,We","William A. Wellman","",""],
+      ["Stagecoach",1939,96,7.8,54,"Ad,Dr,We","John Ford","",""],
+      ["The Searchers",1956,119,7.8,98,"Ad,Dr,We","John Ford","",""],
+      ["Rio Bravo",1959,141,8.0,68,"Dr,We","Howard Hawks","",""],
+      ["The Wild Bunch",1969,145,7.9,92,"Ac,Ad,We","Sam Peckinpah","",""],
+      ["Hoosiers",1986,114,7.4,52,"Dr,Sp","David Anspaugh","",""],
+      ["Rudy",1993,114,7.5,72,"Bi,Dr,Sp","David Anspaugh","",""],
+      ["Miracle",2004,135,7.5,64,"Bi,Dr,Hi,Sp","Gavin O'Connor","dis",""],
+      ["Warrior",2011,140,8.1,505,"Ac,Dr,Sp","Gavin O'Connor","t250",""],
+      ["The Wrestler",2008,109,7.9,325,"Dr,Sp","Darren Aronofsky","",""],
+      ["Foxcatcher",2014,134,7.0,152,"Bi,Dr,Sp","Bennett Miller","",""],
+      ["I, Tonya",2017,119,7.5,245,"Bi,Co,Dr,Sp","Craig Gillespie","",""],
+      ["Remember the Titans",2000,113,7.8,235,"Bi,Dr,Sp","Boaz Yakin","dis",""],
+      ["Coach Carter",2005,136,7.3,165,"Bi,Dr,Sp","Thomas Carter","",""],
+      ["Cool Runnings",1993,98,7.0,118,"Ad,Co,Fa,Sp","Jon Turteltaub","dis",""],
+      ["Goon",2011,92,6.8,105,"Co,Sp","Michael Dowse","",""],
+      ["Kingpin",1996,114,6.9,84,"Co,Sp","Peter Farrelly","",""],
+      ["Senna",2010,106,8.5,79,"Bi,Do,Sp","Asif Kapadia","",""],
+      ["Borg vs McEnroe",2017,107,6.9,36,"Bi,Dr,Sp","Janus Metz","",""],
+      ["Rififi",1955,118,8.1,39,"Cr,Dr,No,Th","Jules Dassin","int,hei","Du rififi chez les hommes"],
+      ["Le Samouraï",1967,105,8.0,58,"Cr,Dr,My,Th","Jean-Pierre Melville","int","Le Samourai"],
+      ["Army of Shadows",1969,145,8.1,26,"Dr,Wa","Jean-Pierre Melville","int","L'Armee des ombres"],
+      ["Thief",1981,123,7.4,36,"Ac,Cr,Dr,Th","Michael Mann","hei",""],
+      ["Sexy Beast",2000,89,7.3,68,"Cr,Dr,Th","Jonathan Glazer","hei",""],
+      ["A Prophet",2009,155,7.8,105,"Cr,Dr","Jacques Audiard","int","Un prophete"],
+      ["Victoria",2015,138,7.6,64,"Cr,Dr,Ro,Th","Sebastian Schipper","int,hei",""],
+      ["The Third Man",1949,104,8.1,185,"No,My,Th","Carol Reed","t250",""],
+      ["The Maltese Falcon",1941,100,8.0,168,"Cr,No,My","John Huston","",""],
+      ["The Night of the Hunter",1955,92,8.0,98,"Cr,Dr,No,Th","Charles Laughton","",""],
+      ["Sweet Smell of Success",1957,96,8.0,36,"Dr,No","Alexander Mackendrick","",""],
+      ["Touch of Evil",1958,95,8.0,112,"Cr,Dr,No,Th","Orson Welles","",""],
+      ["Laura",1944,88,7.9,49,"Dr,No,My","Otto Preminger","",""],
+      ["Blood Simple",1984,99,7.5,105,"Cr,Dr,Th","Joel Coen","",""],
+      ["A Simple Plan",1998,121,7.5,72,"Cr,Dr,Th","Sam Raimi","",""],
+      ["Layer Cake",2004,105,7.3,185,"Ac,Cr,Dr,Th","Matthew Vaughn","",""],
+      ["Snatch",2000,102,8.2,925,"Co,Cr","Guy Ritchie","t250,hei",""],
+      ["Lock, Stock and Two Smoking Barrels",1998,107,8.1,625,"Ac,Co,Cr","Guy Ritchie","t250,hei","Lock Stock"],
+      ["The Thin Red Line",1998,170,7.6,198,"Dr,Hi,Wa","Terrence Malick","",""],
+      ["Letters from Iwo Jima",2006,141,7.8,168,"Ac,Ad,Dr,Wa","Clint Eastwood","int",""],
+      ["Master and Commander: The Far Side of the World",2003,138,7.5,235,"Ac,Ad,Dr,Wa","Peter Weir","","Master and Commander"],
+      ["The Battle of Algiers",1966,121,8.1,68,"Dr,Wa","Gillo Pontecorvo","t250,int","La battaglia di Algeri"],
+      ["Joyeux Noël",2005,116,7.7,34,"Dr,Hi,Mu,Wa","Christian Carion","int","Joyeux Noel"],
+      ["Waltz with Bashir",2008,90,8.0,64,"An,Bi,Dr,Wa","Ari Folman","int",""],
+      ["Son of Saul",2015,107,7.4,54,"Dr,Wa","Laszlo Nemes","int","Saul fia"],
+      ["Land of Mine",2015,100,7.8,44,"Dr,Hi,Wa","Martin Zandvliet","int","Under sandet"],
+      ["Fury",2014,134,7.6,555,"Ac,Dr,Wa","David Ayer","",""],
+      ["Three Kings",1999,114,7.1,182,"Ac,Ad,Co,Wa","David O. Russell","hei",""],
+
+      // --- NICHE & INDIE ANIMATION ---
+      ["Song of the Sea",2014,93,8.0,64,"Ad,An,Dr,Fa,Fn","Tomm Moore","",""],
+      ["Wolfwalkers",2020,103,8.0,42,"Ad,An,Fa,Fn","Tomm Moore","",""],
+      ["The Secret of Kells",2009,75,7.5,38,"Ad,An,Fa,Fn","Tomm Moore","",""],
+      ["Mary and Max",2009,92,8.1,192,"An,Co,Dr","Adam Elliot","t250",""],
+      ["The Triplets of Belleville",2003,80,7.7,58,"An,Co,Dr","Sylvain Chomet","int","Les Triplettes de Belleville"],
+      ["Fantastic Planet",1973,72,7.7,38,"An,SF","Rene Laloux","int,spc","La Planete sauvage"],
+      ["Redline",2009,102,7.5,26,"Ac,An,SF,Sp","Takeshi Koike","ani,int",""],
+      ["Mind Game",2004,103,7.7,16,"Ad,An,Co,Fn","Masaaki Yuasa","ani,int",""],
+      ["The Breadwinner",2017,94,7.7,34,"An,Dr,Fa","Nora Twomey","",""],
+      ["Ernest & Celestine",2012,80,7.8,24,"Ad,An,Co,Fa","Stephane Aubier","int","Ernest et Celestine"],
+      ["Waking Life",2001,99,7.7,66,"An,Dr,Fn","Richard Linklater","",""],
+      ["Treasure Planet",2002,95,7.2,135,"Ad,An,Fa,SF","Ron Clements","dis,spc",""],
+      ["Atlantis: The Lost Empire",2001,95,6.9,138,"Ac,Ad,An,Fa","Gary Trousdale","dis",""],
+      ["The Road to El Dorado",2000,89,6.9,112,"Ad,An,Co,Fa","Bibo Bergeron","",""],
+      ["Chicken Run",2000,84,7.1,212,"Ad,An,Co,Fa","Peter Lord","",""],
+      ["Wallace & Gromit: The Curse of the Were-Rabbit",2005,85,7.5,148,"Ad,An,Co,Fa","Steve Box","","Curse of the Were-Rabbit"],
+      ["My Life as a Zucchini",2016,66,7.8,32,"An,Co,Dr,Fa","Claude Barras","int","Ma vie de Courgette"],
+      ["I Lost My Body",2019,81,7.5,42,"An,Dr,Fn","Jeremy Clapin","int","J'ai perdu mon corps"],
+      ["Robot Dreams",2023,102,7.6,28,"An,Dr,Fa","Pablo Berger","int",""],
+      ["Memoir of a Snail",2024,95,7.8,14,"An,Co,Dr","Adam Elliot","",""]
+    ];
+
+    // =========================================================================
+    // 3. STATE, DATA EXPANSION & SMART TITLE MATCHING ENGINE
+    // =========================================================================
+    let MOVIES = [];
+    let isExternalCatalog = false;
+    let titleIndexExact = new Map();
+    let titleIndexCompact = new Map();
+    let titleIndexPrefix = new Map();
+    let fuzzyBuckets = new Map();
+
+    function normalizeTitle(str) {
+      if (!str) return '';
+      let s = String(str)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/&/g, ' and ')
+        .replace(/\bpt\.?\b/g, 'part')
+        .replace(/\bvol\.?\b/g, 'volume')
+        .replace(/\bdr\.?\b/g, 'doctor')
+        .replace(/\bmr\.?\b/g, 'mister')
+        .replace(/\bmrs\.?\b/g, 'missus')
+        .replace(/\bst\.?\b/g, 'saint')
+        .replace(/['’`]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      // Normalize trailing/standalone Roman numerals (II-VI) to digits
+      s = s
+        .replace(/\bii\b/g, '2')
+        .replace(/\biii\b/g, '3')
+        .replace(/\biv\b/g, '4')
+        .replace(/\bvi\b/g, '6');
+      return s;
+    }
+
+    function stripLeadingArticle(norm) {
+      return norm.replace(/^(the|a|an)\s+/, '');
+    }
+
+    function expandBuiltInMovies() {
+      return BUILTIN_RAW_MOVIES.map((row, idx) => {
+        const genres = row[5]
+          ? row[5].split(',').map(code => GENRE_MAP[code] || code).filter(Boolean)
+          : [];
+        const tags = row[7] ? row[7].split(',').filter(Boolean) : [];
+        const aliases = row[8] ? row[8].split('|').map(a => a.trim()).filter(Boolean) : [];
+        return {
+          id: 'b_' + idx,
+          t: row[0],
+          y: row[1],
+          m: row[2],
+          r: row[3],
+          v: Math.round((row[4] || 1) * 1000),
+          g: genres,
+          d: row[6] || '',
+          tags,
+          aliases
+        };
+      });
+    }
+
+    function addToIndexMap(map, key, movie) {
+      if (!key) return;
+      let list = map.get(key);
+      if (!list) {
+        list = [];
+        map.set(key, list);
+      }
+      if (!list.includes(movie)) list.push(movie);
+    }
+
+    function buildSearchIndex(movies) {
+      titleIndexExact = new Map();
+      titleIndexCompact = new Map();
+      titleIndexPrefix = new Map();
+      fuzzyBuckets = new Map();
+
+      const seenFuzzyKeys = new Map();
+
+      for (let i = 0; i < movies.length; i++) {
+        const movie = movies[i];
+        const variants = [movie.t];
+        if (movie.o && movie.o !== movie.t) variants.push(movie.o);
+        if (movie.aliases && movie.aliases.length) {
+          for (let a = 0; a < movie.aliases.length; a++) variants.push(movie.aliases[a]);
+        }
+
+        for (let v = 0; v < variants.length; v++) {
+          const rawTitle = variants[v];
+          const norm = normalizeTitle(rawTitle);
+          if (!norm) continue;
+
+          const noArt = stripLeadingArticle(norm);
+          addToIndexMap(titleIndexExact, norm, movie);
+          if (noArt && noArt !== norm) addToIndexMap(titleIndexExact, noArt, movie);
+
+          const compact = norm.replace(/\s+/g, '');
+          addToIndexMap(titleIndexCompact, compact, movie);
+
+          // Index prefix before ":" or " - " so "High School Musical 3" matches ": Senior Year"
+          const sepMatch = rawTitle.split(/:\s+|\s+-\s+/);
+          if (sepMatch.length > 1) {
+            const prefNorm = normalizeTitle(sepMatch[0]);
+            if (prefNorm && prefNorm.length >= 3) {
+              addToIndexMap(titleIndexPrefix, prefNorm, movie);
+              const prefNoArt = stripLeadingArticle(prefNorm);
+              if (prefNoArt !== prefNorm) addToIndexMap(titleIndexPrefix, prefNoArt, movie);
+            }
+          }
+
+          // Add primary normalized keys to fuzzy bucket by first character
+          const fuzzyKeys = noArt !== norm ? [norm, noArt] : [norm];
+          for (let fk = 0; fk < fuzzyKeys.length; fk++) {
+            const key = fuzzyKeys[fk];
+            if (key.length < 3) continue;
+            const existing = seenFuzzyKeys.get(key);
+            if (!existing) {
+              const bucketChar = key[0];
+              let bucket = fuzzyBuckets.get(bucketChar);
+              if (!bucket) {
+                bucket = [];
+                fuzzyBuckets.set(bucketChar, bucket);
+              }
+              const entry = { key, movies: [movie] };
+              bucket.push(entry);
+              seenFuzzyKeys.set(key, entry);
+            } else if (existing.movies.length < 6 && !existing.movies.includes(movie)) {
+              existing.movies.push(movie);
+            }
+          }
+        }
+      }
+    }
+
+    function pickBestCandidate(candidates, prompt) {
+      if (!candidates || !candidates.length) return null;
+      if (candidates.length === 1) return candidates[0];
+
+      // 1. Prefer unused movies that satisfy the current prompt
+      if (prompt) {
+        const validUnused = candidates.filter(m => prompt.test(m) && !usedMovieIds.has(m.id));
+        if (validUnused.length) {
+          return validUnused.sort((a, b) => (b.v || 0) - (a.v || 0))[0];
+        }
+        const validAny = candidates.filter(m => prompt.test(m));
+        if (validAny.length) {
+          return validAny.sort((a, b) => (b.v || 0) - (a.v || 0))[0];
+        }
+      }
+      // 2. Otherwise return the most well-known film with that title
+      return [...candidates].sort((a, b) => (b.v || 0) - (a.v || 0))[0];
+    }
+
+    function levenshteinBounded(a, b, maxDist) {
+      const al = a.length;
+      const bl = b.length;
+      if (Math.abs(al - bl) > maxDist) return maxDist + 1;
+      let prev = new Array(bl + 1);
+      let curr = new Array(bl + 1);
+      for (let j = 0; j <= bl; j++) prev[j] = j;
+
+      for (let i = 1; i <= al; i++) {
+        curr[0] = i;
+        let rowMin = i;
+        const ca = a.charCodeAt(i - 1);
+        for (let j = 1; j <= bl; j++) {
+          const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+          const val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+          curr[j] = val;
+          if (val < rowMin) rowMin = val;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        const tmp = prev;
+        prev = curr;
+        curr = tmp;
+      }
+      return prev[bl];
+    }
+
+    function findMovieByInput(rawInput, prompt) {
+      const norm = normalizeTitle(rawInput);
+      if (!norm) return null;
+      const noArt = stripLeadingArticle(norm);
+      const compact = norm.replace(/\s+/g, '');
+
+      // 1. Exact normalized match
+      let hits = titleIndexExact.get(norm) || titleIndexExact.get(noArt);
+      if (hits && hits.length) {
+        return { movie: pickBestCandidate(hits, prompt), isFuzzy: false };
       }
 
-      def stream_tsv(url):
-          req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-          resp = urllib.request.urlopen(req)
-          return csv.DictReader(
-              (line.decode("utf-8") for line in gzip.GzipFile(fileobj=resp)),
-              delimiter="\t",
-              quoting=csv.QUOTE_NONE,
-          )
+      // 2. Compact (no-space) match (e.g. "spiderman", "walle", "highschoolmusical3")
+      hits = titleIndexCompact.get(compact);
+      if (hits && hits.length) {
+        return { movie: pickBestCandidate(hits, prompt), isFuzzy: false };
+      }
 
-      print("1/4 Downloading IMDb ratings...")
-      ratings = {}
-      for row in stream_tsv(URLS["ratings"]):
-          votes = int(row["numVotes"])
-          if votes >= MIN_VOTES:
-              ratings[row["tconst"]] = (float(row["averageRating"]), votes)
-      print(f"Found {len(ratings):,} titles with >= {MIN_VOTES} votes.")
+      // 3. Subtitle prefix match (e.g. "High School Musical 3" -> "High School Musical 3: Senior Year")
+      hits = titleIndexPrefix.get(norm) || titleIndexPrefix.get(noArt);
+      if (hits && hits.length) {
+        return { movie: pickBestCandidate(hits, prompt), isFuzzy: false };
+      }
 
-      print("2/4 Matching movies & TV movies from title.basics...")
-      movies_by_id = {}
-      for row in stream_tsv(URLS["basics"]):
-          tid = row["tconst"]
-          if tid not in ratings:
-              continue
-          if row["titleType"] not in ("movie", "tvMovie") or row["isAdult"] != "0":
-              continue
+      // 4. Typo-forgiving fuzzy match (fast bucketed Levenshtein)
+      if (noArt.length < 4) return null;
+      const maxDist = noArt.length <= 6 ? 1 : (noArt.length <= 13 ? 2 : 3);
+      const queryKeys = noArt !== norm ? [noArt, norm] : [noArt];
 
-          rating, votes = ratings[tid]
-          year = int(row["startYear"]) if row["startYear"].isdigit() else None
-          runtime = int(row["runtimeMinutes"]) if row["runtimeMinutes"].isdigit() else None
-          genres = [] if row["genres"] == "\\N" else row["genres"].split(",")
+      let bestMovie = null;
+      let bestDist = maxDist + 1;
+      let bestFitsPrompt = false;
+      let bestVotes = -1;
 
-          entry = {
-              "t": row["primaryTitle"],
-              "y": year,
-              "m": runtime,
-              "r": rating,
-              "v": votes,
-              "g": genres,
+      for (let qk = 0; qk < queryKeys.length; qk++) {
+        const q = queryKeys[qk];
+        const bucket = fuzzyBuckets.get(q[0]);
+        if (!bucket) continue;
+
+        for (let i = 0; i < bucket.length; i++) {
+          const entry = bucket[i];
+          if (Math.abs(entry.key.length - q.length) > maxDist) continue;
+          const dist = levenshteinBounded(q, entry.key, maxDist);
+          if (dist <= maxDist) {
+            const cand = pickBestCandidate(entry.movies, prompt);
+            const fits = prompt ? prompt.test(cand) : false;
+            const votes = cand.v || 0;
+            if (
+              dist < bestDist ||
+              (dist === bestDist && fits && !bestFitsPrompt) ||
+              (dist === bestDist && fits === bestFitsPrompt && votes > bestVotes)
+            ) {
+              bestDist = dist;
+              bestMovie = cand;
+              bestFitsPrompt = fits;
+              bestVotes = votes;
+            }
           }
-          if row["originalTitle"] and row["originalTitle"] != row["primaryTitle"]:
-              entry["o"] = row["originalTitle"]
-          movies_by_id[tid] = entry
-      print(f"Matched {len(movies_by_id):,} movies & TV movies.")
+        }
+      }
 
-      print("3/4 Matching directors from title.crew...")
-      director_ids_needed = set()
-      movie_director_id = {}
-      for row in stream_tsv(URLS["crew"]):
-          tid = row["tconst"]
-          if tid not in movies_by_id:
-              continue
-          directors = row["directors"]
-          if directors and directors != "\\N":
-              first_dir = directors.split(",")[0]
-              movie_director_id[tid] = first_dir
-              director_ids_needed.add(first_dir)
+      if (bestMovie) {
+        return { movie: bestMovie, isFuzzy: true };
+      }
+      return null;
+    }
 
-      print("4/4 Resolving director names from name.basics...")
-      director_names = {}
-      for row in stream_tsv(URLS["names"]):
-          nid = row["nconst"]
-          if nid in director_ids_needed:
-              director_names[nid] = row["primaryName"]
+    function loadExternalMoviesArray(data) {
+      if (!Array.isArray(data) || data.length < 10) {
+        throw new Error('Invalid movies.json format');
+      }
 
-      for tid, nid in movie_director_id.items():
-          name = director_names.get(nid)
-          if name:
-              movies_by_id[tid]["d"] = name
+      // Map built-in curated tags & aliases by (normalizedTitle + year) so themed prompts stay rich
+      const builtIn = expandBuiltInMovies();
+      const metaByTitleYear = new Map();
+      const metaByTitle = new Map();
+      for (const bm of builtIn) {
+        const k = normalizeTitle(bm.t);
+        metaByTitleYear.set(`${k}|${bm.y}`, bm);
+        if (!metaByTitle.has(k)) metaByTitle.set(k, bm);
+      }
 
-      movies = sorted(movies_by_id.values(), key=lambda x: x["v"], reverse=True)
+      const loaded = [];
+      for (let i = 0; i < data.length; i++) {
+        const item = data[i];
+        if (!item || !item.t) continue;
+        const normT = normalizeTitle(item.t);
+        const curated = metaByTitleYear.get(`${normT}|${item.y}`) || metaByTitle.get(normT);
+        const tags = curated ? [...curated.tags] : [];
+        if (item.o && item.o !== item.t && !tags.includes('int')) {
+          tags.push('int');
+        }
+        const genres = Array.isArray(item.g)
+          ? item.g.map(g => GENRE_MAP[g] || g)
+          : [];
 
-      os.makedirs("_site", exist_ok=True)
-      with open("_site/movies.json", "w", encoding="utf-8") as f:
-          json.dump(movies, f, ensure_ascii=False, separators=(",", ":"))
+        loaded.push({
+          id: 'ext_' + i,
+          t: item.t,
+          o: item.o || '',
+          y: item.y || null,
+          m: item.m || null,
+          r: typeof item.r === 'number' ? item.r : 0,
+          v: typeof item.v === 'number' ? item.v : 1000,
+          g: genres,
+          d: item.d || (curated ? curated.d : ''),
+          tags,
+          aliases: curated ? curated.aliases : []
+        });
+      }
 
-      if os.path.exists("index.html"):
-          shutil.copy("index.html", "_site/index.html")
-      elif os.path.exists("velvet-reel.html"):
-          shutil.copy("velvet-reel.html", "_site/index.html")
-      else:
-          raise FileNotFoundError("Place index.html (or velvet-reel.html) in the repo root!")
+      MOVIES = loaded;
+      isExternalCatalog = true;
+      buildSearchIndex(MOVIES);
+      updateCatalogBadges();
 
-      print(f"Done! Wrote {len(movies):,} movies to _site/movies.json")
-      EOF
+      // Refresh current valid pool if a screening is open
+      if (currentPrompt) {
+        currentValidPool = MOVIES.filter(m => currentPrompt.test(m));
+      }
+      showToast(`Loaded ${MOVIES.length.toLocaleString()} IMDb films!`);
+    }
 
-  - name: Setup Pages
-    uses: actions/configure-pages@v5
+    function handleJsonFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          loadExternalMoviesArray(parsed);
+          if (phase === 'ready') {
+            dailyPrompts = buildDailyPrompts();
+            currentPrompt = mode === 'daily' ? dailyPrompts[0] : pickEndlessPrompt();
+          }
+          renderStage();
+        } catch (err) {
+          showToast('Could not read movies.json — check the file format.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
 
-  - name: Upload artifact
-    uses: actions/upload-pages-artifact@v3
-    with:
-      path: "_site"
+    function updateCatalogBadges() {
+      const pill = document.getElementById('catalogPill');
+      const footer = document.getElementById('archiveCountFooter');
+      const countStr = MOVIES.length.toLocaleString();
+      if (pill) {
+        pill.textContent = isExternalCatalog
+          ? `Full IMDb: ${countStr} films`
+          : `Archive: ${countStr} films`;
+      }
+      if (footer) {
+        footer.textContent = `Velvet Reel • ${countStr} IMDb Films • No Hints • Smart Typo-Forgiving Matcher`;
+      }
+    }
 
-  - name: Deploy to GitHub Pages
-    id: deployment
-    uses: actions/deploy-pages@v4
+    // =========================================================================
+    // 4. DIVERSE, SHARP IMDb QUIZ PROMPTS (LESS OVERLAP, MORE STRATEGY)
+    // =========================================================================
+    const PROMPTS = [
+      // Specific Genre + Era intersections (prevent one movie from fitting everything)
+      { id: 'scifi_pre2000', title: 'Name a Sci-Fi movie released before 2000', sub: 'Classic 20th-century sci-fi from the 1920s through 1999.', test: m => m.g.includes('Sci-Fi') && m.y && m.y < 2000 },
+      { id: 'scifi_2000s', title: 'Name a Sci-Fi movie from 2000 or later', sub: '21st-century sci-fi, AI, space, or dystopian films.', test: m => m.g.includes('Sci-Fi') && m.y && m.y >= 2000 },
+      { id: 'horror_pre2000', title: 'Name a Horror movie released before 2000', sub: 'Classic slashers, gothic dread, or 20th-century horror.', test: m => m.g.includes('Horror') && m.y && m.y < 2000 },
+      { id: 'horror_2000s', title: 'Name a Horror movie from 2000 or later', sub: 'Modern horror, elevated dread, or 21st-century scares.', test: m => m.g.includes('Horror') && m.y && m.y >= 2000 },
+      { id: 'comedy_80s90s', title: 'Name a Comedy from the 1980s or 1990s', sub: 'Any Comedy film released between 1980 and 1999.', test: m => m.g.includes('Comedy') && m.y >= 1980 && m.y <= 1999 },
+      { id: 'comedy_2000s', title: 'Name a Comedy from the 2000s (2000–2009)', sub: 'Comedies, satires, or rom-coms from 2000 to 2009.', test: m => m.g.includes('Comedy') && m.y >= 2000 && m.y <= 2009 },
+      { id: 'comedy_2010plus', title: 'Name a Comedy from 2010 or later', sub: 'Modern comedies, dramedies, or dark comedies (2010+).', test: m => m.g.includes('Comedy') && m.y >= 2010 },
+      { id: 'crime_pre2000', title: 'Name a Crime movie released before 2000', sub: 'Mob epics, classic noir, or 20th-century crime thrillers.', test: m => m.g.includes('Crime') && m.y && m.y < 2000 },
+      { id: 'crime_2000plus', title: 'Name a Crime movie from 2000 or later', sub: 'Modern detective stories, neo-noir, or heist thrillers.', test: m => m.g.includes('Crime') && m.y && m.y >= 2000 },
+      { id: 'romance_2000plus', title: 'Name a Romance movie from 2000 or later', sub: '21st-century love stories, rom-coms, or romantic dramas.', test: m => m.g.includes('Romance') && m.y && m.y >= 2000 },
+      { id: 'drama_2020s', title: 'Name a Drama released in the 2020s', sub: 'Any Drama film from 2020 to today.', test: m => m.g.includes('Drama') && m.y >= 2020 },
+      { id: 'action_2010plus', title: 'Name an Action movie from 2010 or later', sub: 'High-octane blockbusters, martial arts, or modern action.', test: m => m.g.includes('Action') && m.y >= 2010 },
+
+      // Distinct Genre & Sub-genre Spotlights
+      { id: 'musical', title: 'Name a Musical or Music movie', sub: 'Stage musicals, Disney musicals, rock operas, or music biopics.', test: m => m.g.includes('Musical') || m.g.includes('Music') },
+      { id: 'western', title: 'Name a Western or Neo-Western', sub: 'Frontier duels, outlaws, spaghetti Westerns, or modern Westerns.', test: m => m.g.includes('Western') },
+      { id: 'sport', title: 'Name a Sports movie', sub: 'Boxing, racing, basketball, hockey, wrestling, or underdog teams.', test: m => m.g.includes('Sport') },
+      { id: 'war', title: 'Name a War movie', sub: 'Frontline epics, anti-war dramas, or wartime survival.', test: m => m.g.includes('War') },
+      { id: 'biopic', title: 'Name a Biography (Biopic) movie', sub: 'True stories centered on real historical or cultural figures.', test: m => m.g.includes('Biography') },
+      { id: 'noir_mystery', title: 'Name a Film-Noir or Detective Mystery', sub: 'Classic Film-Noir or twisty Mystery whodunits.', test: m => m.g.includes('Film-Noir') || m.g.includes('Mystery') },
+      { id: 'fantasy_non_anim', title: 'Name a Live-Action Fantasy movie', sub: 'Fantasy films that are NOT animated (magic, myths, or fairy tales).', test: m => m.g.includes('Fantasy') && !m.g.includes('Animation') },
+
+      // Animation Split (so Pixar/Disney/Ghibli/Indie each get their own spotlight)
+      { id: 'pixar', title: 'Name a Pixar movie', sub: 'Feature films produced by Pixar Animation Studios.', test: m => m.tags && m.tags.includes('pix') },
+      { id: 'ghibli_anime', title: 'Name a Studio Ghibli or Japanese Anime film', sub: 'Miyazaki, Takahata, Shinkai, Kon, Hosoda, or cult anime.', test: m => m.tags && (m.tags.includes('ghi') || m.tags.includes('ani')) },
+      { id: 'anim_indie_other', title: 'Name an Animated film NOT from Pixar or Disney', sub: 'DreamWorks, Ghibli, stop-motion, Cartoon Saloon, or indie animation.', test: m => m.g.includes('Animation') && !(m.tags && (m.tags.includes('pix') || m.tags.includes('dis'))) },
+      { id: 'disney', title: 'Name a Disney movie', sub: 'Walt Disney Animation, Pixar, Disney Channel, or Disney live-action.', test: m => m.tags && m.tags.includes('dis') },
+
+      // Era & Runtime Constraints (tightened so they don't overlap constantly)
+      { id: 'classic_pre1965', title: 'Name a classic movie from before 1965', sub: 'Golden Age Hollywood, silent classics, or early world cinema.', test: m => m.y && m.y < 1965 },
+      { id: 'era_70s', title: 'Name a movie released in the 1970s', sub: 'New Hollywood, 70s cult classics, or international gems (1970–1979).', test: m => m.y >= 1970 && m.y <= 1979 },
+      { id: 'short_comedy_anim', title: 'Name a feature film under 90 minutes', sub: 'Tight, punchy movies with an IMDb runtime under 90 minutes.', test: m => m.m && m.m > 45 && m.m < 90 },
+      { id: 'epic_165', title: 'Name an epic movie over 165 minutes', sub: 'True cinema marathons lasting 2 hours 45 minutes or longer.', test: m => m.m && m.m >= 165 },
+
+      // Curated Themes & Studios
+      { id: 'best_pic', title: 'Name an Academy Award Best Picture winner', sub: 'Oscar Best Picture winners across cinema history.', test: m => m.tags && m.tags.includes('bp') },
+      { id: 'a24', title: 'Name an A24 movie', sub: 'Indie darlings, elevated horror, or Oscar winners from A24.', test: m => m.tags && m.tags.includes('a24') },
+      { id: 'space', title: 'Name a movie set in Outer Space', sub: 'Astronauts, starships, alien planets, or space operas.', test: m => m.tags && m.tags.includes('spc') },
+      { id: 'time_travel', title: 'Name a Time Travel or Time Loop movie', sub: 'Changing history, repeating the same day, or bending time.', test: m => m.tags && m.tags.includes('tim') },
+      { id: 'heist', title: 'Name a Heist or Con-Artist movie', sub: 'Vaults, elaborate stings, or high-stakes robberies.', test: m => m.tags && m.tags.includes('hei') },
+      { id: 'superhero', title: 'Name a Superhero movie', sub: 'Marvel, DC, Spider-Verse, or animated superhero films.', test: m => m.tags && m.tags.includes('sh') },
+      { id: 'intl_2000plus', title: 'Name a non-English movie from 2000 or later', sub: '21st-century world cinema from Korea, Japan, Europe, or Latin America.', test: m => m.tags && m.tags.includes('int') && m.y >= 2000 },
+      { id: 'intl_pre2000', title: 'Name a classic non-English movie (before 2000)', sub: 'World cinema classics released before the year 2000.', test: m => m.tags && m.tags.includes('int') && m.y < 2000 },
+
+      // Fun Structural & Rating Challenges
+      { id: 'one_word_2000plus', title: 'Name a one-word movie title from 2000 or later', sub: 'No spaces in the IMDb title, released in 2000+ (e.g. Parasite, Coco).', test: m => m.t && !m.t.trim().includes(' ') && m.y >= 2000 },
+      { id: 'title_number', title: 'Name a movie whose title contains a number', sub: 'Digits in the IMDb title (e.g. 1917, 8 Mile, Se7en, Toy Story 2).', test: m => /\d/.test(m.t) },
+      { id: 'high_rated_83', title: 'Name a movie rated 8.3 or higher on IMDb', sub: 'All-time acclaimed masterpieces sitting at 8.3+ on IMDb.', test: m => m.r >= 8.3 },
+      { id: 'auteur_four', title: 'Name a movie directed by Spielberg, Nolan, Scorsese, or Tarantino', sub: 'Any feature film directed by one of these four icons.', test: m => ['Steven Spielberg', 'Christopher Nolan', 'Martin Scorsese', 'Quentin Tarantino'].includes(m.d) },
+      { id: 'cult_gem_75', title: 'Name a hidden gem rated 7.5+ with under 100K IMDb reviews', sub: 'Critically loved films that flew under the mainstream radar.', test: m => m.r >= 7.5 && m.v < 100000 }
+    ];
+
+    // =========================================================================
+    // 5. GAME ENGINE, RARITY SCORING & 30-SECOND TIMER
+    // =========================================================================
+    const DAILY_ROUNDS = 5;
+    const ROUND_SECONDS = 30;
+
+    let mode = 'daily'; // 'daily' | 'endless'
+    let phase = 'ready'; // 'ready' | 'playing' | 'reveal' | 'summary'
+    let dailyPrompts = [];
+    let currentPrompt = null;
+    let currentValidPool = [];
+    let roundIndex = 0;
+    let totalScore = 0;
+    let roundHistory = [];
+    let endlessStreak = 0;
+    let usedEndlessIds = new Set();
+    let usedMovieIds = new Set();
+
+    let timeLeft = ROUND_SECONDS;
+    let timerInterval = null;
+    let lastResult = null;
+    let feedbackMsg = '';
+
+    function getTodayKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function seededRandom(seedStr) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return function () {
+        h += 0x6D2B79F5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function getEligiblePrompts() {
+      return PROMPTS.filter(p => MOVIES.filter(m => p.test(m)).length >= 8);
+    }
+
+    function buildDailyPrompts() {
+      const eligible = getEligiblePrompts();
+      const rng = seededRandom('velvet-reel-' + getTodayKey());
+      const pool = [...eligible];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool.slice(0, DAILY_ROUNDS);
+    }
+
+    function pickEndlessPrompt() {
+      const eligible = getEligiblePrompts();
+      let remaining = eligible.filter(p => !usedEndlessIds.has(p.id));
+      if (!remaining.length) {
+        usedEndlessIds.clear();
+        remaining = eligible;
+      }
+      const chosen = remaining[Math.floor(Math.random() * remaining.length)];
+      usedEndlessIds.add(chosen.id);
+      return chosen;
+    }
+
+    function calculateRarityScore(movie, validPool) {
+      // Strictly reward fewer IMDb reviews (votes) so niche film knowledge shines!
+      const movieVotes = Math.max(1000, movie.v || 1000);
+      const movieLog = Math.log10(movieVotes);
+
+      // 1. Absolute niche curve: 1K reviews -> 1.0 (1000 pts), 2.5M reviews -> 0.0 (100 pts)
+      const absMinLog = Math.log10(1000);
+      const absMaxLog = Math.log10(2500000);
+      const absRarity = Math.max(0, Math.min(1, 1 - (movieLog - absMinLog) / (absMaxLog - absMinLog)));
+
+      // 2. Relative pool curve (comparing against other valid films in this prompt)
+      let poolRarity = absRarity;
+      if (validPool && validPool.length > 1) {
+        const votes = validPool.map(m => Math.max(1000, m.v || 1000));
+        const minLog = Math.log10(Math.min(...votes));
+        const maxLog = Math.log10(Math.max(...votes));
+        if (maxLog > minLog) {
+          poolRarity = Math.max(0, Math.min(1, 1 - (movieLog - minLog) / (maxLog - minLog)));
+        }
+      }
+
+      // Blend 70% absolute review scarcity + 30% prompt-relative rarity
+      // Result: fewer reviews ALWAYS scores higher, and true niche picks (<30K reviews) score 800-1000 pts
+      const blendedRarity = Math.max(0, Math.min(1, absRarity * 0.70 + poolRarity * 0.30));
+      const score = Math.round(100 + blendedRarity * 900);
+
+      // Compute exact percentile rank within the valid pool (1% = rarest, 99% = most mainstream)
+      let rarityPercent = Math.max(1, Math.min(99, Math.round((1 - poolRarity) * 98 + 1)));
+      if (validPool && validPool.length > 0) {
+        const rarerOrEqual = validPool.filter(m => (m.v || 1000) <= movieVotes).length;
+        rarityPercent = Math.max(1, Math.min(99, Math.round((rarerOrEqual / validPool.length) * 100)));
+      }
+
+      let tier = 'Mainstream Blockbuster';
+      let tierColor = 'text-ticket-200';
+      if (score >= 820) { tier = 'Archival Vault Gem'; tierColor = 'text-marquee-300'; }
+      else if (score >= 650) { tier = 'Cinephile Deep Cut'; tierColor = 'text-marquee-400'; }
+      else if (score >= 450) { tier = 'Indie Spotlight'; tierColor = 'text-amber-300'; }
+
+      return { score, rarityPercent, tier, tierColor };
+    }
+
+    function formatVotes(v) {
+      if (v >= 1000000) return (v / 1000000).toFixed(2) + 'M';
+      if (v >= 1000) return Math.round(v / 1000) + 'K';
+      return String(v);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      timeLeft = ROUND_SECONDS;
+      updateTimerUI();
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        if (timeLeft <= 10 && timeLeft > 0) {
+          playTone('tick');
+        }
+        updateTimerUI();
+        if (timeLeft <= 0) {
+          stopTimer();
+          handleTimeOut();
+        }
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const numEl = document.getElementById('timerNum');
+      const barEl = document.getElementById('timerBar');
+      const boxEl = document.getElementById('timerBox');
+      if (!numEl || !barEl || !boxEl) return;
+
+      numEl.textContent = `${timeLeft}s`;
+      const pct = Math.max(0, (timeLeft / ROUND_SECONDS) * 100);
+      barEl.style.width = `${pct}%`;
+
+      if (timeLeft <= 10) {
+        numEl.classList.remove('text-marquee-400');
+        numEl.classList.add('text-curtain-400');
+        barEl.classList.remove('from-marquee-400', 'to-marquee-600');
+        barEl.classList.add('from-curtain-400', 'to-curtain-600');
+        boxEl.classList.add('timer-urgent', 'border-curtain-400/60');
+      } else {
+        numEl.classList.add('text-marquee-400');
+        numEl.classList.remove('text-curtain-400');
+        barEl.classList.add('from-marquee-400', 'to-marquee-600');
+        barEl.classList.remove('from-curtain-400', 'to-curtain-600');
+        boxEl.classList.remove('timer-urgent', 'border-curtain-400/60');
+      }
+    }
+
+    function updateStatusStrip() {
+      const roundEl = document.getElementById('statusRound');
+      const scoreEl = document.getElementById('statusScore');
+      const streakLabel = document.getElementById('statusStreakLabel');
+      const streakVal = document.getElementById('statusStreakValue');
+      const bestVal = document.getElementById('statusBestValue');
+      const dailyBtn = document.getElementById('modeDailyBtn');
+      const endlessBtn = document.getElementById('modeEndlessBtn');
+
+      if (mode === 'daily') {
+        dailyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-marquee-500 text-velvet-950 shadow transition-all';
+        endlessBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-ticket-300 hover:text-ticket-100 transition-all';
+        roundEl.textContent = `Reel ${Math.min(roundIndex + 1, DAILY_ROUNDS)} / ${DAILY_ROUNDS}`;
+        streakLabel.textContent = 'Daily Streak:';
+        streakVal.textContent = localStorage.getItem('vr2_daily_streak') || '0';
+        bestVal.textContent = localStorage.getItem('vr2_daily_best') || '0';
+      } else {
+        endlessBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-marquee-500 text-velvet-950 shadow transition-all';
+        dailyBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-ticket-300 hover:text-ticket-100 transition-all';
+        roundEl.textContent = `Reel #${roundIndex + 1}`;
+        streakLabel.textContent = 'Run Streak:';
+        streakVal.textContent = String(endlessStreak);
+        bestVal.textContent = localStorage.getItem('vr2_endless_best') || '0';
+      }
+
+      scoreEl.textContent = `${totalScore.toLocaleString()} pts`;
+    }
+
+    function goHomeIfSafe() {
+      if (phase === 'playing') return;
+      switchMode(mode);
+    }
+
+    function switchMode(newMode) {
+      stopTimer();
+      mode = newMode;
+      feedbackMsg = '';
+      lastResult = null;
+      usedMovieIds.clear();
+
+      if (mode === 'daily') {
+        dailyPrompts = buildDailyPrompts();
+        const saved = loadDailyProgress();
+        if (saved && saved.completed) {
+          roundHistory = saved.history;
+          totalScore = saved.totalScore;
+          roundIndex = DAILY_ROUNDS;
+          phase = 'summary';
+        } else {
+          roundIndex = 0;
+          totalScore = 0;
+          roundHistory = [];
+          currentPrompt = dailyPrompts[0];
+          phase = 'ready';
+        }
+      } else {
+        roundIndex = 0;
+        totalScore = 0;
+        roundHistory = [];
+        endlessStreak = 0;
+        usedEndlessIds.clear();
+        currentPrompt = pickEndlessPrompt();
+        phase = 'ready';
+      }
+
+      updateStatusStrip();
+      renderStage();
+    }
+
+    function startRound() {
+      playTone('click');
+      if (mode === 'daily') {
+        currentPrompt = dailyPrompts[roundIndex];
+      } else if (!currentPrompt) {
+        currentPrompt = pickEndlessPrompt();
+      }
+      currentValidPool = MOVIES.filter(m => currentPrompt.test(m));
+      feedbackMsg = '';
+      lastResult = null;
+      phase = 'playing';
+      updateStatusStrip();
+      renderStage();
+      startTimer();
+
+      setTimeout(() => {
+        const input = document.getElementById('guessInput');
+        if (input) input.focus();
+      }, 40);
+    }
+
+    function triggerInputError(msg) {
+      playTone('fail');
+      feedbackMsg = msg;
+      const fbEl = document.getElementById('guessFeedback');
+      const input = document.getElementById('guessInput');
+      if (fbEl) {
+        fbEl.textContent = msg;
+        fbEl.classList.remove('opacity-0');
+      }
+      if (input) {
+        input.classList.remove('animate-shake');
+        void input.offsetWidth;
+        input.classList.add('animate-shake');
+        input.focus();
+      }
+    }
+
+    function submitGuess(event) {
+      if (event) event.preventDefault();
+      if (phase !== 'playing') return;
+
+      const input = document.getElementById('guessInput');
+      const raw = input ? input.value.trim() : '';
+      if (!raw) {
+        triggerInputError('Type a movie title first!');
+        return;
+      }
+
+      const match = findMovieByInput(raw, currentPrompt);
+      if (!match) {
+        triggerInputError(`"${raw}" isn't in our archive — try another film!`);
+        return;
+      }
+
+      const movie = match.movie;
+      if (usedMovieIds.has(movie.id)) {
+        triggerInputError(`You already played "${movie.t}" earlier this screening — pick a fresh film!`);
+        return;
+      }
+
+      if (!currentPrompt.test(movie)) {
+        const genresText = movie.g.length ? movie.g.join(', ') : 'Unknown';
+        const dirText = movie.d ? ` • Dir. ${movie.d}` : '';
+        triggerInputError(`"${movie.t}" (${movie.y || '?'}) doesn't fit this prompt — Genres: ${genresText}${dirText}`);
+        return;
+      }
+
+      // Valid match!
+      stopTimer();
+      usedMovieIds.add(movie.id);
+      const rarity = calculateRarityScore(movie, currentValidPool);
+      totalScore += rarity.score;
+      if (mode === 'endless') {
+        endlessStreak++;
+        const prevBest = parseInt(localStorage.getItem('vr2_endless_best') || '0', 10);
+        if (totalScore > prevBest) localStorage.setItem('vr2_endless_best', String(totalScore));
+      }
+
+      playTone(rarity.score >= 700 ? 'rare' : 'success');
+
+      lastResult = {
+        status: 'correct',
+        prompt: currentPrompt,
+        movie,
+        rawInput: raw,
+        isFuzzy: match.isFuzzy,
+        score: rarity.score,
+        rarityPercent: rarity.rarityPercent,
+        tier: rarity.tier,
+        tierColor: rarity.tierColor,
+        timeUsed: ROUND_SECONDS - timeLeft
+      };
+
+      roundHistory.push(lastResult);
+      phase = 'reveal';
+      updateStatusStrip();
+      renderStage();
+    }
+
+    function skipRound() {
+      if (phase !== 'playing') return;
+      stopTimer();
+      playTone('fail');
+      if (mode === 'endless') endlessStreak = 0;
+
+      lastResult = {
+        status: 'skipped',
+        prompt: currentPrompt,
+        movie: null,
+        score: 0
+      };
+      roundHistory.push(lastResult);
+      phase = 'reveal';
+      updateStatusStrip();
+      renderStage();
+    }
+
+    function handleTimeOut() {
+      if (phase !== 'playing') return;
+      playTone('fail');
+      if (mode === 'endless') endlessStreak = 0;
+
+      lastResult = {
+        status: 'timeout',
+        prompt: currentPrompt,
+        movie: null,
+        score: 0
+      };
+      roundHistory.push(lastResult);
+      phase = 'reveal';
+      updateStatusStrip();
+      renderStage();
+    }
+
+    function nextRound() {
+      playTone('click');
+      roundIndex++;
+      if (mode === 'daily') {
+        if (roundIndex >= DAILY_ROUNDS) {
+          saveDailyCompletion();
+          phase = 'summary';
+          updateStatusStrip();
+          renderStage();
+          return;
+        }
+        currentPrompt = dailyPrompts[roundIndex];
+      } else {
+        currentPrompt = pickEndlessPrompt();
+      }
+      startRound();
+    }
+
+    function restartEndless() {
+      switchMode('endless');
+      startRound();
+    }
+
+    // =========================================================================
+    // 6. DAILY STORAGE & TICKET SHARING
+    // =========================================================================
+    function loadDailyProgress() {
+      try {
+        const raw = localStorage.getItem('vr2_daily_' + getTodayKey());
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveDailyCompletion() {
+      const todayKey = getTodayKey();
+      const payload = {
+        completed: true,
+        totalScore,
+        history: roundHistory.map(r => ({
+          status: r.status,
+          promptTitle: r.prompt.title,
+          movieTitle: r.movie ? r.movie.t : null,
+          movieYear: r.movie ? r.movie.y : null,
+          score: r.score,
+          tier: r.tier || ''
+        }))
+      };
+      localStorage.setItem('vr2_daily_' + todayKey, JSON.stringify(payload));
+
+      const prevBest = parseInt(localStorage.getItem('vr2_daily_best') || '0', 10);
+      if (totalScore > prevBest) {
+        localStorage.setItem('vr2_daily_best', String(totalScore));
+      }
+
+      const lastDay = localStorage.getItem('vr2_daily_last_day');
+      if (lastDay !== todayKey) {
+        const currentStreak = parseInt(localStorage.getItem('vr2_daily_streak') || '0', 10);
+        localStorage.setItem('vr2_daily_streak', String(currentStreak + 1));
+        localStorage.setItem('vr2_daily_last_day', todayKey);
+      }
+    }
+
+    function copyTicketResult() {
+      const lines = [
+        `🎬 Velvet Reel — Daily Feature (${getTodayKey()})`,
+        `Box Office: ${totalScore.toLocaleString()} / 5,000 pts`,
+        ''
+      ];
+      roundHistory.forEach((r, i) => {
+        const icon = r.status === 'correct' ? (r.score >= 800 ? '💎' : r.score >= 550 ? '🌟' : '🍿') : '🎞️';
+        const title = r.movie ? r.movie.t : (r.movieTitle || 'Missed');
+        lines.push(`${icon} Reel ${i + 1}: ${r.score} pts — ${title}`);
+      });
+
+      const text = lines.join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ticket stub copied to clipboard!');
+      } catch (e) {
+        showToast('Could not copy ticket stub.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 7. UI RENDERING
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderStage() {
+      const stage = document.getElementById('gameStage');
+      if (!stage) return;
+
+      if (phase === 'ready') {
+        const isDaily = mode === 'daily';
+        stage.innerHTML = `
+          <div class="relative rounded-3xl bg-velvet-900 border border-marquee-500/25 shadow-2xl overflow-hidden animate-card">
+            <div class="h-2 w-full marquee-dots bg-curtain-700/70 border-b border-marquee-500/20"></div>
+            <div class="p-7 sm:p-10 text-center">
+              <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-velvet-800 border border-marquee-500/25 text-[11px] font-mono uppercase tracking-[0.2em] text-marquee-400">
+                <span>${isDaily ? 'Now Showing • Daily Feature' : 'Open Screening • Endless Matinee'}</span>
+              </div>
+
+              <h2 class="mt-4 font-serif text-3xl sm:text-4xl font-bold text-ticket-100 leading-tight">
+                ${isDaily ? 'Five Reels. Thirty Seconds Each.' : 'How Deep Is Your Film Memory?'}
+              </h2>
+              <p class="mt-3 max-w-lg mx-auto text-sm sm:text-base text-ticket-200/90 leading-relaxed">
+                No dropdown hints. Type any valid IMDb film from memory before the 30-second reel runs out. The rarer your pick, the higher your score—up to <strong class="text-marquee-400">1,000 pts</strong> per round.
+              </p>
+
+              <div class="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+                <div class="p-4 rounded-2xl bg-velvet-800/70 border border-marquee-500/15">
+                  <div class="text-xs font-mono text-marquee-400 uppercase tracking-wider">30s Clock</div>
+                  <p class="mt-1 text-xs text-ticket-300">Keep guessing as many times as you need until time runs out.</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-velvet-800/70 border border-marquee-500/15">
+                  <div class="text-xs font-mono text-marquee-400 uppercase tracking-wider">Typo Forgiven</div>
+                  <p class="mt-1 text-xs text-ticket-300">Small spelling mistakes &amp; missing subtitles are accepted automatically.</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-velvet-800/70 border border-marquee-500/15">
+                  <div class="text-xs font-mono text-marquee-400 uppercase tracking-wider">Rarity Score</div>
+                  <p class="mt-1 text-xs text-ticket-300">Blockbusters score low; cult classics &amp; hidden gems score huge.</p>
+                </div>
+              </div>
+
+              <button
+                onclick="startRound()"
+                class="mt-8 w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-marquee-400 via-marquee-500 to-marquee-600 text-velvet-950 font-bold text-base tracking-wide hover:brightness-110 active:scale-[0.99] transition shadow-xl shadow-marquee-500/20"
+              >
+                Start Screening
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (phase === 'playing') {
+        const poolCount = currentValidPool.length.toLocaleString();
+        stage.innerHTML = `
+          <div class="relative rounded-3xl bg-velvet-900 border border-marquee-500/25 shadow-2xl overflow-hidden animate-card">
+            <div class="h-1.5 w-full bg-velvet-800">
+              <div id="timerBar" class="h-full bg-gradient-to-r from-marquee-400 to-marquee-600 transition-all duration-1000 ease-linear" style="width: 100%"></div>
+            </div>
+
+            <div class="p-6 sm:p-8">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-marquee-400">
+                    ${mode === 'daily' ? `Reel ${roundIndex + 1} of ${DAILY_ROUNDS}` : `Endless Reel #${roundIndex + 1}`}
+                  </span>
+                  <h2 class="mt-1.5 font-serif text-2xl sm:text-3xl font-bold text-ticket-100 leading-snug">
+                    ${escapeHtml(currentPrompt.title)}
+                  </h2>
+                  <p class="mt-1.5 text-sm text-ticket-300">
+                    ${escapeHtml(currentPrompt.sub)}
+                  </p>
+                </div>
+
+                <div id="timerBox" class="shrink-0 px-3.5 py-2 rounded-2xl bg-velvet-800 border border-marquee-500/30 text-center min-w-[68px] transition-colors">
+                  <div class="text-[10px] font-mono uppercase tracking-widest text-ticket-300">Time</div>
+                  <div id="timerNum" class="text-xl font-mono font-bold text-marquee-400 leading-tight">${timeLeft}s</div>
+                </div>
+              </div>
+
+              <div class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-velvet-800/80 border border-marquee-500/20 text-xs text-ticket-200">
+                <span class="text-marquee-400">✦</span>
+                <span>Type from memory — <strong class="text-marquee-300">${poolCount} valid films</strong> in archive</span>
+              </div>
+
+              <form onsubmit="submitGuess(event)" class="mt-5">
+                <input
+                  id="guessInput"
+                  type="text"
+                  placeholder="Type a movie title..."
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  class="w-full px-5 py-4 rounded-2xl bg-velvet-950/90 border-2 border-marquee-500/35 focus:border-marquee-400 focus:outline-none text-base sm:text-lg text-ticket-100 placeholder:text-ticket-300/45 transition"
+                />
+
+                <p id="guessFeedback" class="mt-2.5 min-h-[20px] text-xs sm:text-sm text-curtain-400 font-medium ${feedbackMsg ? '' : 'opacity-0'} transition-opacity">
+                  ${escapeHtml(feedbackMsg)}
+                </p>
+
+                <div class="mt-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                  <button
+                    type="submit"
+                    class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-marquee-400 to-marquee-600 text-velvet-950 font-bold text-sm sm:text-base hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-marquee-500/15"
+                  >
+                    Submit Answer
+                  </button>
+                  <button
+                    type="button"
+                    onclick="skipRound()"
+                    class="py-3.5 px-5 rounded-2xl bg-velvet-800 hover:bg-velvet-700 border border-marquee-500/20 text-ticket-200 text-sm font-medium transition"
+                  >
+                    Skip / Give Up
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (phase === 'reveal' && lastResult) {
+        const sortedPool = [...currentValidPool].sort((a, b) => b.v - a.v);
+        const popularThree = sortedPool.slice(0, 3);
+        const rareThree = sortedPool.slice(-3).reverse();
+
+        const isCorrect = lastResult.status === 'correct';
+        const isLastDaily = mode === 'daily' && roundIndex + 1 >= DAILY_ROUNDS;
+
+        let headerHtml = '';
+        if (isCorrect) {
+          const m = lastResult.movie;
+          const barWidth = Math.round((lastResult.score / 1000) * 100);
+          headerHtml = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono font-semibold">
+                    ✓ Valid Pick
+                  </span>
+                  <span class="text-xs font-mono ${lastResult.tierColor} font-semibold">
+                    ${escapeHtml(lastResult.tier)}
+                  </span>
+                  ${lastResult.isFuzzy ? `<span class="px-2 py-0.5 rounded-full bg-marquee-500/15 text-marquee-300 text-[11px] font-mono">Matched: "${escapeHtml(m.t)}" (typo forgiven)</span>` : ''}
+                </div>
+                <h3 class="mt-2 font-serif text-2xl sm:text-3xl font-bold text-ticket-100">
+                  ${escapeHtml(m.t)} <span class="text-ticket-300 font-normal text-xl">(${m.y || '?'})</span>
+                </h3>
+                <p class="mt-1 text-xs sm:text-sm text-ticket-300">
+                  ★ ${m.r ? m.r.toFixed(1) : '—'} IMDb • <strong class="text-marquee-300">${formatVotes(m.v)} IMDb reviews</strong>${m.d ? ' • Dir. ' + escapeHtml(m.d) : ''} • ${escapeHtml(m.g.join(', '))}
+                </p>
+              </div>
+
+              <div class="shrink-0 px-5 py-3 rounded-2xl bg-velvet-800 border border-marquee-500/30 text-center">
+                <div class="text-[10px] font-mono uppercase tracking-widest text-ticket-300">Niche Score</div>
+                <div class="text-3xl font-mono font-bold text-marquee-400">+${lastResult.score}</div>
+                <div class="text-[11px] font-mono text-ticket-300">Rarest ${lastResult.rarityPercent}% of picks</div>
+              </div>
+            </div>
+
+            <div class="mt-5">
+              <div class="flex justify-between text-[11px] font-mono text-ticket-300 mb-1.5">
+                <span>Most Reviewed (1M+)</span>
+                <span>Niche Knowledge (${formatVotes(m.v)} reviews → ${lastResult.score} pts)</span>
+                <span>Fewest Reviews (1K)</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-velvet-950 overflow-hidden border border-marquee-500/15">
+                <div class="rarity-fill h-full rounded-full bg-gradient-to-r from-curtain-500 via-marquee-500 to-marquee-300" style="width: ${barWidth}%"></div>
+              </div>
+            </div>
+          `;
+        } else {
+          headerHtml = `
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-curtain-500/20 border border-curtain-400/40 text-curtain-400 text-xs font-mono font-semibold">
+                  ${lastResult.status === 'timeout' ? '⏱ Reel Ran Out' : '✕ Reel Skipped'}
+                </span>
+                <h3 class="mt-2 font-serif text-2xl font-bold text-ticket-100">
+                  ${escapeHtml(lastResult.prompt.title)}
+                </h3>
+                <p class="mt-1 text-sm text-ticket-300">
+                  No points this round—check out the Lobby Talk below for great picks!
+                </p>
+              </div>
+              <div class="shrink-0 px-5 py-3 rounded-2xl bg-velvet-800 border border-marquee-500/20 text-center">
+                <div class="text-[10px] font-mono uppercase tracking-widest text-ticket-300">Score</div>
+                <div class="text-3xl font-mono font-bold text-ticket-300">+0</div>
+              </div>
+            </div>
+          `;
+        }
+
+        const renderLobbyList = (list) => list.map(m => `
+          <div class="flex items-center justify-between gap-2 py-2 border-b border-marquee-500/10 last:border-0">
+            <div class="min-w-0">
+              <div class="text-sm font-medium text-ticket-100 truncate">${escapeHtml(m.t)} <span class="text-ticket-300 text-xs">(${m.y || '?'})</span></div>
+              <div class="text-[11px] text-ticket-300 truncate">${m.d ? 'Dir. ' + escapeHtml(m.d) + ' • ' : ''}★ ${m.r ? m.r.toFixed(1) : '—'}</div>
+            </div>
+            <span class="shrink-0 text-[11px] font-mono text-marquee-400/90">${formatVotes(m.v)} votes</span>
+          </div>
+        `).join('');
+
+        stage.innerHTML = `
+          <div class="relative rounded-3xl bg-velvet-900 border border-marquee-500/25 shadow-2xl overflow-hidden animate-card">
+            <div class="p-6 sm:p-8">
+              ${headerHtml}
+
+              <div class="mt-7 pt-6 ticket-divider">
+                <div class="text-xs font-mono uppercase tracking-[0.2em] text-marquee-400 mb-3">
+                  Lobby Talk — Valid Archive Picks
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="p-4 rounded-2xl bg-velvet-800/70 border border-marquee-500/15">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-ticket-300 mb-2">🍿 Most Famous Picks</div>
+                    ${renderLobbyList(popularThree)}
+                  </div>
+                  <div class="p-4 rounded-2xl bg-velvet-800/70 border border-marquee-500/25">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-marquee-300 mb-2">💎 Rarest Vault Gems</div>
+                    ${renderLobbyList(rareThree)}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                onclick="nextRound()"
+                class="mt-6 w-full py-4 rounded-2xl bg-gradient-to-r from-marquee-400 via-marquee-500 to-marquee-600 text-velvet-950 font-bold text-base hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-marquee-500/20"
+              >
+                ${isLastDaily ? 'Print My Cinema Ticket →' : 'Next Reel (30s) →'}
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (phase === 'summary') {
+        const rowsHtml = roundHistory.map((r, i) => {
+          const pTitle = r.prompt ? r.prompt.title : (r.promptTitle || `Reel ${i + 1}`);
+          const mTitle = r.movie ? `${r.movie.t} (${r.movie.y || '?'})` : (r.movieTitle ? `${r.movieTitle} (${r.movieYear || '?'})` : 'Missed');
+          return `
+            <div class="flex items-center justify-between gap-3 py-3 border-b border-marquee-500/10 last:border-0">
+              <div class="min-w-0">
+                <div class="text-[11px] font-mono text-ticket-300">Reel ${i + 1} • ${escapeHtml(pTitle)}</div>
+                <div class="text-sm font-semibold ${r.score > 0 ? 'text-ticket-100' : 'text-curtain-400'} truncate mt-0.5">${escapeHtml(mTitle)}</div>
+              </div>
+              <div class="shrink-0 font-mono font-bold text-sm ${r.score >= 700 ? 'text-marquee-300' : r.score > 0 ? 'text-marquee-400' : 'text-ticket-300'}">
+                +${r.score}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        let rank = 'Matinee Regular';
+        if (totalScore >= 4000) rank = 'Criterion Vault Master';
+        else if (totalScore >= 3000) rank = 'Festival Programmer';
+        else if (totalScore >= 2000) rank = 'Indie Film Buff';
+
+        stage.innerHTML = `
+          <div class="relative rounded-3xl bg-velvet-900 border border-marquee-500/35 shadow-2xl overflow-hidden animate-card">
+            <div class="h-2.5 w-full marquee-dots bg-curtain-700/80 border-b border-marquee-500/25"></div>
+            <div class="p-6 sm:p-8">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span class="text-[11px] font-mono uppercase tracking-[0.2em] text-marquee-400">Admit One • ${getTodayKey()}</span>
+                  <h2 class="mt-1 font-serif text-3xl font-bold text-ticket-100">Daily Ticket Stub</h2>
+                  <p class="mt-1 text-sm text-marquee-300 font-medium">${rank}</p>
+                </div>
+                <div class="px-5 py-3 rounded-2xl bg-velvet-800 border border-marquee-500/30 text-center">
+                  <div class="text-[10px] font-mono uppercase tracking-widest text-ticket-300">Total Box Office</div>
+                  <div class="text-3xl font-mono font-bold text-marquee-400">${totalScore.toLocaleString()}</div>
+                  <div class="text-[11px] font-mono text-ticket-300">out of 5,000</div>
+                </div>
+              </div>
+
+              <div class="mt-6 pt-5 ticket-divider">
+                ${rowsHtml}
+              </div>
+
+              <div class="mt-6 flex flex-col sm:flex-row gap-3">
+                <button
+                  onclick="copyTicketResult()"
+                  class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-marquee-400 to-marquee-600 text-velvet-950 font-bold text-sm sm:text-base hover:brightness-110 transition shadow-lg shadow-marquee-500/20"
+                >
+                  Copy Ticket Stub
+                </button>
+                <button
+                  onclick="restartEndless()"
+                  class="flex-1 py-3.5 px-6 rounded-2xl bg-velvet-800 hover:bg-velvet-700 border border-marquee-500/25 text-ticket-100 font-semibold text-sm sm:text-base transition"
+                >
+                  Play Endless Matinee →
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 8. INITIALIZATION
+    // =========================================================================
+    async function initApp() {
+      updateSoundIcons();
+      MOVIES = expandBuiltInMovies();
+      buildSearchIndex(MOVIES);
+      updateCatalogBadges();
+      switchMode('daily');
+
+      // Optionally auto-load ./movies.json if hosted alongside index.html
+      try {
+        const resp = await fetch('./movies.json', { cache: 'no-cache' });
+        if (resp.ok) {
+          const data = await resp.json();
+          loadExternalMoviesArray(data);
+          renderStage();
+        }
+      } catch (e) {
+        // Running standalone without external movies.json — built-in archive is active
+      }
+    }
+
+    window.onload = function () {
+      initApp();
+    };
+  </script>
+</body>
+</html>
