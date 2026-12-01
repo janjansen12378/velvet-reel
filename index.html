@@ -344,71 +344,18 @@
 
   <script>
     // =========================================================================
-    // 1. CINEMA SOUND EFFECTS (WEB AUDIO API) & TOAST HELPERS
+    // 1. AUDIO SYNTHESIS, MODALS & TOAST UTILITIES
     // =========================================================================
     let soundEnabled = localStorage.getItem('vr2_sound') !== 'off';
     let audioCtx = null;
     let toastTimer = null;
 
-    function getAudioContext() {
-      if (!audioCtx) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (Ctx) audioCtx = new Ctx();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      return audioCtx;
-    }
-
-    function playTone(type) {
-      if (!soundEnabled) return;
-      try {
-        const ctx = getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-
-        const playNote = (freq, startOffset, duration, oscType = 'sine', peakGain = 0.08) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = oscType;
-          osc.frequency.setValueAtTime(freq, now + startOffset);
-          gain.gain.setValueAtTime(0.0001, now + startOffset);
-          gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + startOffset);
-          osc.stop(now + startOffset + duration + 0.02);
-        };
-
-        if (type === 'click') {
-          playNote(520, 0, 0.06, 'triangle', 0.045);
-        } else if (type === 'tick') {
-          playNote(880, 0, 0.05, 'sine', 0.035);
-        } else if (type === 'fail') {
-          playNote(220, 0, 0.14, 'sawtooth', 0.05);
-          playNote(175, 0.11, 0.18, 'sawtooth', 0.045);
-        } else if (type === 'success') {
-          playNote(523.25, 0, 0.14, 'triangle', 0.07);
-          playNote(659.25, 0.09, 0.2, 'triangle', 0.07);
-        } else if (type === 'rare') {
-          playNote(523.25, 0, 0.12, 'triangle', 0.07);
-          playNote(659.25, 0.08, 0.14, 'triangle', 0.07);
-          playNote(783.99, 0.16, 0.18, 'triangle', 0.075);
-          playNote(1046.5, 0.24, 0.3, 'sine', 0.08);
-        }
-      } catch (e) {
-        // Ignore audio errors if blocked
-      }
-    }
-
     function updateSoundIcons() {
       const icons = document.querySelectorAll('.sound-icon');
-      const onSvg = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
-      const offSvg = '<svg class="w-4 h-4 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+      const svgOn = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+      const svgOff = '<svg class="w-4 h-4 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
       icons.forEach(el => {
-        el.innerHTML = soundEnabled ? onSvg : offSvg;
+        el.innerHTML = soundEnabled ? svgOn : svgOff;
       });
     }
 
@@ -417,7 +364,52 @@
       localStorage.setItem('vr2_sound', soundEnabled ? 'on' : 'off');
       updateSoundIcons();
       if (soundEnabled) playTone('click');
-      showToast(soundEnabled ? 'Cinema sound enabled' : 'Cinema sound muted');
+    }
+
+    function playTone(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+
+        const playNote = (freq, startOffset, duration, gainVal, wave = 'sine') => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.0001, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + startOffset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration + 0.02);
+        };
+
+        if (type === 'click') {
+          playNote(520, 0, 0.07, 0.05, 'triangle');
+        } else if (type === 'tick') {
+          playNote(880, 0, 0.05, 0.04, 'sine');
+        } else if (type === 'success') {
+          playNote(523.25, 0, 0.14, 0.07, 'triangle');
+          playNote(659.25, 0.09, 0.22, 0.08, 'triangle');
+        } else if (type === 'rare') {
+          playNote(523.25, 0, 0.12, 0.07, 'triangle');
+          playNote(659.25, 0.08, 0.14, 0.07, 'triangle');
+          playNote(783.99, 0.16, 0.16, 0.08, 'triangle');
+          playNote(1046.5, 0.24, 0.35, 0.09, 'sine');
+        } else if (type === 'fail') {
+          playNote(220, 0, 0.16, 0.06, 'sawtooth');
+          playNote(175, 0.12, 0.22, 0.05, 'sawtooth');
+        }
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
     }
 
     function showToast(message) {
@@ -428,909 +420,403 @@
       toast.classList.add('opacity-100');
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
-        toast.classList.remove('opacity-100');
         toast.classList.add('opacity-0', 'pointer-events-none');
-      }, 2400);
+        toast.classList.remove('opacity-100');
+      }, 2800);
     }
 
     function openProgramModal() {
-      const el = document.getElementById('programModal');
-      el.classList.remove('hidden');
-      el.classList.add('flex');
+      const m = document.getElementById('programModal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
     }
+
     function closeProgramModal() {
-      const el = document.getElementById('programModal');
-      el.classList.add('hidden');
-      el.classList.remove('flex');
+      const m = document.getElementById('programModal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
+
     function openDatasetModal() {
-      const el = document.getElementById('datasetModal');
-      el.classList.remove('hidden');
-      el.classList.add('flex');
+      const m = document.getElementById('datasetModal');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
     }
+
     function closeDatasetModal() {
-      const el = document.getElementById('datasetModal');
-      el.classList.add('hidden');
-      el.classList.remove('flex');
+      const m = document.getElementById('datasetModal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
 
     // =========================================================================
-    // 2. CURATED IMDb MOVIE ARCHIVE (600+ REAL FILMS ACROSS ALL ERAS & GENRES)
-    // Format: [Title, Year, RuntimeMin, IMDbRating, VotesInThousands, Genres, Director, Tags, Aliases]
+    // 2. CURATED IMDb ARCHIVE & TAG METADATA (FALLBACK + ENRICHMENT FOR movies.json)
+    // Format: [Title, Year, RuntimeMin, IMDbRating, VotesInThousands, GenreCodes, Director, Tags, Aliases]
     // =========================================================================
     const GENRE_MAP = {
       Ac: 'Action', Ad: 'Adventure', An: 'Animation', Bi: 'Biography', Co: 'Comedy',
       Cr: 'Crime', Do: 'Documentary', Dr: 'Drama', Fa: 'Family', Fn: 'Fantasy',
-      No: 'Film-Noir', Hi: 'History', Ho: 'Horror', Mu: 'Music', Ms: 'Musical',
-      My: 'Mystery', Ro: 'Romance', SF: 'Sci-Fi', Sp: 'Sport', Th: 'Thriller',
+      No: 'Film-Noir', Hi: 'History', Ho: 'Horror', Mu: 'Music', Ml: 'Musical',
+      My: 'Mystery', Ro: 'Romance', Sc: 'Sci-Fi', Sp: 'Sport', Th: 'Thriller',
       Wa: 'War', We: 'Western'
     };
 
     const BUILTIN_RAW_MOVIES = [
-      // --- IMDb TOP CLASSICS & PRESTIGE DRAMA ---
-      ["The Shawshank Redemption",1994,142,9.3,2950,"Dr","Frank Darabont","t250","Shawshank"],
-      ["The Godfather",1972,175,9.2,2050,"Cr,Dr","Francis Ford Coppola","bp,t250","Godfather 1"],
-      ["The Godfather Part II",1974,202,9.0,1390,"Cr,Dr","Francis Ford Coppola","bp,t250","Godfather 2"],
-      ["The Godfather Part III",1990,162,7.6,430,"Cr,Dr","Francis Ford Coppola","","Godfather 3"],
-      ["The Dark Knight",2008,152,9.0,2920,"Ac,Cr,Dr","Christopher Nolan","t250,sh","Dark Knight|Batman Dark Knight"],
-      ["Batman Begins",2005,140,8.2,1600,"Ac,Cr,Dr","Christopher Nolan","t250,sh",""],
-      ["The Dark Knight Rises",2012,164,8.4,1860,"Ac,Dr,Th","Christopher Nolan","t250,sh",""],
-      ["12 Angry Men",1957,96,9.0,880,"Cr,Dr","Sidney Lumet","t250","Twelve Angry Men"],
-      ["Schindler's List",1993,195,9.0,1470,"Bi,Dr,Hi","Steven Spielberg","bp,t250",""],
-      ["Pulp Fiction",1994,154,8.9,2260,"Cr,Dr","Quentin Tarantino","t250",""],
-      ["Fight Club",1999,139,8.8,2370,"Dr","David Fincher","t250",""],
-      ["Forrest Gump",1994,142,8.8,2300,"Dr,Ro","Robert Zemeckis","bp,t250",""],
-      ["Inception",2010,148,8.8,2590,"Ac,Ad,SF","Christopher Nolan","t250,hei",""],
-      ["Goodfellas",1990,145,8.7,1280,"Bi,Cr,Dr","Martin Scorsese","t250","Good Fellas"],
-      ["One Flew Over the Cuckoo's Nest",1975,133,8.7,1080,"Dr","Milos Forman","bp,t250",""],
-      ["Se7en",1995,127,8.6,1830,"Cr,Dr,My","David Fincher","t250","Seven"],
-      ["The Silence of the Lambs",1991,118,8.6,1570,"Cr,Dr,Th","Jonathan Demme","bp,t250",""],
-      ["Saving Private Ryan",1998,169,8.6,1520,"Dr,Wa","Steven Spielberg","t250",""],
-      ["The Green Mile",1999,189,8.6,1430,"Cr,Dr,Fn","Frank Darabont","t250",""],
-      ["Interstellar",2014,169,8.7,2160,"Ad,Dr,SF","Christopher Nolan","t250,spc,tim",""],
-      ["Parasite",2019,132,8.5,990,"Dr,Th","Bong Joon Ho","bp,t250,int","Gisaengchung"],
-      ["The Pianist",2002,150,8.5,930,"Bi,Dr,Mu","Roman Polanski","t250",""],
-      ["Gladiator",2000,155,8.5,1650,"Ac,Ad,Dr","Ridley Scott","bp,t250",""],
-      ["Gladiator II",2024,148,6.6,210,"Ac,Ad,Dr","Ridley Scott","","Gladiator 2"],
-      ["The Departed",2006,151,8.5,1440,"Cr,Dr,Th","Martin Scorsese","bp,t250",""],
-      ["The Prestige",2006,130,8.5,1470,"Dr,My,SF","Christopher Nolan","t250",""],
-      ["American History X",1998,119,8.5,1200,"Cr,Dr","Tony Kaye","t250",""],
-      ["The Usual Suspects",1995,106,8.5,1160,"Cr,Dr,My","Bryan Singer","t250,hei",""],
-      ["Leon: The Professional",1994,110,8.5,1260,"Ac,Cr,Dr","Luc Besson","t250","The Professional|Leon"],
-      ["Casablanca",1942,102,8.5,610,"Dr,Ro,Wa","Michael Curtiz","bp,t250",""],
-      ["Cinema Paradiso",1988,155,8.5,290,"Dr,Ro","Giuseppe Tornatore","t250,int","Nuovo Cinema Paradiso"],
-      ["City of God",2002,130,8.6,810,"Cr,Dr","Fernando Meirelles","t250,int","Cidade de Deus"],
-      ["Life Is Beautiful",1997,116,8.6,750,"Co,Dr,Ro","Roberto Benigni","t250,int","La vita e bella"],
-      ["The Intouchables",2011,112,8.5,940,"Bi,Co,Dr","Olivier Nakache","t250,int","Intouchables"],
-      ["Apocalypse Now",1979,147,8.4,720,"Dr,My,Wa","Francis Ford Coppola","t250",""],
-      ["Memento",2000,113,8.4,1340,"My,Th","Christopher Nolan","t250",""],
-      ["Django Unchained",2012,165,8.5,1720,"Dr,We","Quentin Tarantino","t250",""],
-      ["Inglourious Basterds",2009,153,8.4,1610,"Ad,Dr,Wa","Quentin Tarantino","t250","Inglorious Bastards"],
-      ["Reservoir Dogs",1992,99,8.3,1100,"Cr,Th","Quentin Tarantino","t250,hei",""],
-      ["Once Upon a Time in Hollywood",2019,161,7.6,860,"Co,Dr","Quentin Tarantino","",""],
-      ["Kill Bill: Vol. 1",2003,111,8.2,1210,"Ac,Cr,Th","Quentin Tarantino","t250","Kill Bill 1|Kill Bill"],
-      ["Kill Bill: Vol. 2",2004,137,8.0,820,"Ac,Cr,Th","Quentin Tarantino","","Kill Bill 2"],
-      ["The Hateful Eight",2015,168,7.8,670,"Cr,Dr,We","Quentin Tarantino","",""],
-      ["Jackie Brown",1997,154,7.5,380,"Cr,Dr,Th","Quentin Tarantino","",""],
-      ["Good Will Hunting",1997,126,8.3,1090,"Dr,Ro","Gus Van Sant","t250",""],
-      ["A Beautiful Mind",2001,135,8.2,1000,"Bi,Dr","Ron Howard","bp,t250",""],
-      ["No Country for Old Men",2007,122,8.2,1080,"Cr,Dr,Th","Joel Coen","bp,t250",""],
-      ["There Will Be Blood",2007,158,8.2,650,"Dr","Paul Thomas Anderson","t250",""],
-      ["The Wolf of Wall Street",2013,180,8.2,1610,"Bi,Co,Cr","Martin Scorsese","t250",""],
-      ["Shutter Island",2010,138,8.2,1480,"My,Th","Martin Scorsese","t250",""],
-      ["Taxi Driver",1976,114,8.2,930,"Cr,Dr","Martin Scorsese","t250",""],
-      ["Raging Bull",1980,129,8.1,385,"Bi,Dr,Sp","Martin Scorsese","t250",""],
-      ["Casino",1995,178,8.2,570,"Cr,Dr","Martin Scorsese","t250",""],
-      ["Killers of the Flower Moon",2023,206,7.6,270,"Cr,Dr,Hi","Martin Scorsese","",""],
-      ["The Irishman",2019,209,7.8,435,"Bi,Cr,Dr","Martin Scorsese","",""],
-      ["Oppenheimer",2023,180,8.3,790,"Bi,Dr,Hi","Christopher Nolan","bp,t250",""],
-      ["Dunkirk",2017,106,7.8,750,"Ac,Dr,Wa","Christopher Nolan","",""],
-      ["Tenet",2020,150,7.3,610,"Ac,SF,Th","Christopher Nolan","tim",""],
-      ["The Truman Show",1998,103,8.2,1220,"Co,Dr","Peter Weir","t250",""],
-      ["Dead Poets Society",1989,128,8.1,560,"Co,Dr","Peter Weir","t250",""],
-      ["Eternal Sunshine of the Spotless Mind",2004,108,8.3,1090,"Dr,Ro,SF","Michel Gondry","t250","Eternal Sunshine"],
-      ["Requiem for a Dream",2000,102,8.3,910,"Dr","Darren Aronofsky","t250",""],
-      ["Black Swan",2010,108,8.0,830,"Dr,Th","Darren Aronofsky","",""],
-      ["The Whale",2022,117,7.7,240,"Dr","Darren Aronofsky","a24",""],
-      ["American Beauty",1999,122,8.3,1220,"Dr","Sam Mendes","bp,t250",""],
-      ["1917",2019,119,8.2,690,"Ac,Dr,Wa","Sam Mendes","t250",""],
-      ["The Social Network",2010,120,7.8,765,"Bi,Dr","David Fincher","",""],
-      ["Gone Girl",2014,149,8.1,1090,"Dr,My,Th","David Fincher","t250",""],
-      ["Zodiac",2007,157,7.7,610,"Cr,Dr,My","David Fincher","",""],
-      ["Prisoners",2013,153,8.2,830,"Cr,Dr,My","Denis Villeneuve","t250",""],
-      ["Arrival",2016,116,7.9,785,"Dr,My,SF","Denis Villeneuve","tim",""],
-      ["Sicario",2015,121,7.7,485,"Ac,Cr,Dr","Denis Villeneuve","",""],
-      ["Incendies",2010,131,8.3,205,"Dr,My,Wa","Denis Villeneuve","t250,int",""],
-      ["Blade Runner 2049",2017,164,8.0,680,"Ac,Dr,SF","Denis Villeneuve","t250",""],
-      ["Blade Runner",1982,117,8.1,835,"Ac,Dr,SF","Ridley Scott","t250",""],
-      ["The Martian",2015,144,8.0,940,"Ad,Dr,SF","Ridley Scott","spc",""],
-      ["Thelma & Louise",1991,130,7.6,175,"Ad,Cr,Dr","Ridley Scott","",""],
-      ["12 Years a Slave",2013,134,8.1,745,"Bi,Dr,Hi","Steve McQueen","bp,t250","Twelve Years a Slave"],
-      ["Spotlight",2015,129,8.1,510,"Bi,Cr,Dr","Tom McCarthy","bp,t250",""],
-      ["Green Book",2018,130,8.2,585,"Bi,Co,Dr","Peter Farrelly","bp,t250",""],
-      ["Moonlight",2016,111,7.4,340,"Dr","Barry Jenkins","bp,a24",""],
-      ["Nomadland",2020,107,7.3,190,"Dr","Chloe Zhao","bp",""],
-      ["CODA",2021,111,8.0,170,"Co,Dr,Mu","Sian Heder","bp",""],
-      ["Birdman",2014,119,7.7,665,"Co,Dr","Alejandro G. Inarritu","bp","Birdman or the Unexpected Virtue of Ignorance"],
-      ["The Revenant",2015,156,8.0,885,"Ac,Ad,Dr","Alejandro G. Inarritu","",""],
-      ["Argo",2012,120,7.7,645,"Bi,Dr,Th","Ben Affleck","bp",""],
-      ["The King's Speech",2010,118,8.0,710,"Bi,Dr,Hi","Tom Hooper","bp",""],
-      ["The Hurt Locker",2008,131,7.5,475,"Dr,Th,Wa","Kathryn Bigelow","bp",""],
-      ["Slumdog Millionaire",2008,120,8.0,885,"Cr,Dr,Ro","Danny Boyle","bp",""],
-      ["Trainspotting",1996,93,8.1,730,"Dr","Danny Boyle","t250",""],
-      ["Million Dollar Baby",2004,132,8.1,730,"Dr,Sp","Clint Eastwood","bp,t250",""],
-      ["Unforgiven",1992,130,8.2,440,"Dr,We","Clint Eastwood","bp,t250",""],
-      ["Gran Torino",2008,116,8.1,820,"Dr","Clint Eastwood","t250",""],
-      ["Braveheart",1995,178,8.3,1100,"Bi,Dr,Hi","Mel Gibson","bp,t250",""],
-      ["Hacksaw Ridge",2016,139,8.1,610,"Bi,Dr,Wa","Mel Gibson","t250",""],
-      ["Dances with Wolves",1990,181,8.0,295,"Ad,Dr,We","Kevin Costner","bp",""],
-      ["Rain Man",1988,133,8.0,550,"Dr","Barry Levinson","bp",""],
-      ["Platoon",1986,120,8.1,445,"Dr,Wa","Oliver Stone","bp,t250",""],
-      ["Amadeus",1984,160,8.4,435,"Bi,Dr,Mu","Milos Forman","bp,t250",""],
-      ["Rocky",1976,120,8.1,640,"Dr,Sp","John G. Avildsen","bp,t250",""],
-      ["Creed",2015,133,7.6,315,"Ac,Dr,Sp","Ryan Coogler","",""],
-      ["The Sting",1973,129,8.3,285,"Co,Cr,Dr","George Roy Hill","bp,t250,hei",""],
-      ["The French Connection",1971,104,7.7,135,"Ac,Cr,Dr","William Friedkin","bp",""],
-      ["Midnight Cowboy",1969,113,7.8,120,"Dr","John Schlesinger","bp",""],
-      ["The Apartment",1960,125,8.3,200,"Co,Dr,Ro","Billy Wilder","bp,t250",""],
-      ["Sunset Boulevard",1950,110,8.4,240,"Dr,No","Billy Wilder","t250","Sunset Blvd"],
-      ["Double Indemnity",1944,107,8.3,170,"Cr,Dr,No","Billy Wilder","t250",""],
-      ["Some Like It Hot",1959,121,8.2,290,"Co,Mu,Ro","Billy Wilder","t250",""],
-      ["Ben-Hur",1959,212,8.1,255,"Ad,Dr","William Wyler","bp,t250",""],
-      ["The Bridge on the River Kwai",1957,161,8.1,235,"Ad,Dr,Wa","David Lean","bp,t250",""],
-      ["Lawrence of Arabia",1962,227,8.3,320,"Ad,Bi,Dr","David Lean","bp,t250",""],
-      ["On the Waterfront",1954,108,8.1,168,"Cr,Dr,Th","Elia Kazan","bp,t250",""],
-      ["All About Eve",1950,138,8.2,142,"Dr","Joseph L. Mankiewicz","bp,t250",""],
-      ["Rebecca",1940,130,8.1,150,"Dr,My,Ro","Alfred Hitchcock","bp,t250",""],
-      ["Psycho",1960,109,8.5,730,"Ho,My,Th","Alfred Hitchcock","t250",""],
-      ["Rear Window",1954,112,8.5,530,"My,Th","Alfred Hitchcock","t250",""],
-      ["Vertigo",1958,128,8.3,435,"My,Ro,Th","Alfred Hitchcock","t250",""],
-      ["North by Northwest",1959,136,8.3,350,"Ac,Ad,My","Alfred Hitchcock","t250",""],
-      ["Dial M for Murder",1954,105,8.2,192,"Cr,Th","Alfred Hitchcock","t250",""],
-      ["Gone with the Wind",1939,238,8.2,338,"Dr,Ro,Wa","Victor Fleming","bp,t250",""],
-      ["Citizen Kane",1941,119,8.3,470,"Dr,My","Orson Welles","t250",""],
-      ["It's a Wonderful Life",1946,130,8.6,505,"Dr,Fa,Fn","Frank Capra","t250",""],
-      ["It Happened One Night",1934,105,8.1,115,"Co,Ro","Frank Capra","bp,t250",""],
-      ["Modern Times",1936,87,8.5,265,"Co,Dr,Ro","Charlie Chaplin","t250",""],
-      ["City Lights",1931,87,8.5,200,"Co,Dr,Ro","Charlie Chaplin","t250",""],
-      ["The Great Dictator",1940,125,8.4,242,"Co,Dr,Wa","Charlie Chaplin","t250",""],
-      ["The Kid",1921,68,8.2,138,"Co,Dr,Fa","Charlie Chaplin","t250",""],
-      ["Metropolis",1927,153,8.3,189,"Dr,SF","Fritz Lang","t250,int",""],
-      ["M",1931,117,8.3,172,"Cr,My,Th","Fritz Lang","t250,int",""],
-      ["To Kill a Mockingbird",1962,129,8.3,338,"Cr,Dr","Robert Mulligan","t250",""],
-      ["The Good, the Bad and the Ugly",1966,178,8.8,825,"Ad,We","Sergio Leone","t250",""],
-      ["Once Upon a Time in the West",1968,166,8.5,355,"We","Sergio Leone","t250",""],
-      ["Once Upon a Time in America",1984,229,8.3,385,"Cr,Dr","Sergio Leone","t250",""],
-      ["For a Few Dollars More",1965,132,8.2,280,"We","Sergio Leone","t250",""],
-      ["2001: A Space Odyssey",1968,149,8.3,735,"Ad,SF","Stanley Kubrick","t250,spc","2001 A Space Odyssey"],
-      ["A Clockwork Orange",1971,136,8.2,895,"Cr,SF","Stanley Kubrick","t250",""],
-      ["The Shining",1980,146,8.4,1130,"Dr,Ho","Stanley Kubrick","t250",""],
-      ["Full Metal Jacket",1987,116,8.2,805,"Dr,Wa","Stanley Kubrick","t250",""],
-      ["Dr. Strangelove",1964,95,8.3,525,"Co,Wa","Stanley Kubrick","t250","Doctor Strangelove"],
-      ["Paths of Glory",1957,88,8.4,218,"Dr,Wa","Stanley Kubrick","t250",""],
-      ["Barry Lyndon",1975,185,8.1,188,"Ad,Dr,Wa","Stanley Kubrick","t250",""],
-      ["Eyes Wide Shut",1999,159,7.5,375,"Dr,My,Th","Stanley Kubrick","",""],
-      ["Chinatown",1974,130,8.1,355,"Dr,My,Th","Roman Polanski","t250",""],
-      ["Network",1976,121,8.1,175,"Dr","Sidney Lumet","t250",""],
-      ["Dog Day Afternoon",1975,125,8.0,280,"Bi,Cr,Dr","Sidney Lumet","hei",""],
-      ["Heat",1995,170,8.3,735,"Ac,Cr,Dr","Michael Mann","t250,hei",""],
-      ["L.A. Confidential",1997,138,8.2,625,"Cr,Dr,My","Curtis Hanson","t250","LA Confidential"],
-      ["Fargo",1996,98,8.1,735,"Cr,Th","Joel Coen","t250",""],
-      ["The Big Lebowski",1998,117,8.1,870,"Co,Cr","Joel Coen","t250",""],
-      ["O Brother, Where Art Thou?",2000,107,7.7,335,"Ad,Co,Cr","Joel Coen","",""],
-      ["Inside Llewyn Davis",2013,104,7.4,165,"Dr,Mu","Joel Coen","",""],
-      ["Stand by Me",1986,89,8.1,450,"Ad,Dr","Rob Reiner","t250",""],
-      ["The Princess Bride",1987,98,8.0,455,"Ad,Fa,Fn","Rob Reiner","",""],
-      ["When Harry Met Sally...",1989,95,7.7,250,"Co,Dr,Ro","Rob Reiner","","When Harry Met Sally"],
-      ["A Few Good Men",1992,138,7.7,295,"Dr,Th","Rob Reiner","",""],
-      ["The Elephant Man",1980,124,8.2,265,"Bi,Dr","David Lynch","t250",""],
-      ["Mulholland Drive",2001,147,7.9,395,"Dr,My,Th","David Lynch","","Mulholland Dr"],
-      ["Blue Velvet",1986,120,7.7,220,"Cr,Dr,My","David Lynch","",""],
-      ["Paris, Texas",1984,145,8.1,128,"Dr","Wim Wenders","t250",""],
-      ["Perfect Days",2023,124,7.9,72,"Dr","Wim Wenders","int",""],
-      ["Anora",2024,139,7.6,155,"Co,Dr,Ro","Sean Baker","bp",""],
-      ["The Florida Project",2017,111,7.6,138,"Dr","Sean Baker","a24",""],
-      ["The Brutalist",2024,215,7.5,95,"Dr","Brady Corbet","a24",""],
-      ["Conclave",2024,120,7.4,140,"Dr,Th","Edward Berger","",""],
-      ["The Holdovers",2023,133,7.9,170,"Co,Dr","Alexander Payne","",""],
-      ["Poor Things",2023,141,7.8,295,"Co,Dr,Ro","Yorgos Lanthimos","",""],
-      ["The Favourite",2018,119,7.5,240,"Bi,Co,Dr","Yorgos Lanthimos","",""],
-      ["The Lobster",2015,119,7.1,295,"Dr,Ro,SF","Yorgos Lanthimos","a24",""],
-      ["Tár",2022,158,7.4,105,"Dr,Mu","Todd Field","","Tar"],
-      ["The Banshees of Inisherin",2022,114,7.7,270,"Co,Dr","Martin McDonagh","",""],
-      ["Three Billboards Outside Ebbing, Missouri",2017,115,8.1,565,"Co,Cr,Dr","Martin McDonagh","t250","Three Billboards"],
-      ["In Bruges",2008,107,7.9,465,"Co,Cr,Dr","Martin McDonagh","",""],
-      ["Little Women",2019,135,7.8,255,"Dr,Ro","Greta Gerwig","",""],
-      ["Little Women",1994,115,7.3,68,"Dr,Fa,Ro","Gillian Armstrong","",""],
-      ["Lady Bird",2017,94,7.4,335,"Co,Dr","Greta Gerwig","a24",""],
-      ["Barbie",2023,114,6.8,565,"Ad,Co,Fn","Greta Gerwig","",""],
-      ["Marriage Story",2019,137,7.9,355,"Dr,Ro","Noah Baumbach","",""],
-      ["Manchester by the Sea",2016,137,7.8,325,"Dr","Kenneth Lonergan","",""],
-      ["Before Sunrise",1995,101,8.1,348,"Dr,Ro","Richard Linklater","t250",""],
-      ["Before Sunset",2004,80,8.1,295,"Dr,Ro","Richard Linklater","t250",""],
-      ["Before Midnight",2013,109,7.9,175,"Dr,Ro","Richard Linklater","",""],
-      ["Boyhood",2014,165,7.9,375,"Dr","Richard Linklater","",""],
-      ["Dazed and Confused",1993,102,7.6,205,"Co","Richard Linklater","",""],
-      ["Call Me by Your Name",2017,132,7.8,325,"Dr,Ro","Luca Guadagnino","",""],
-      ["Challengers",2024,131,7.1,165,"Dr,Ro,Sp","Luca Guadagnino","",""],
-      ["Pride & Prejudice",2005,129,7.8,335,"Dr,Ro","Joe Wright","","Pride and Prejudice"],
-      ["Atonement",2007,123,7.8,305,"Dr,My,Ro","Joe Wright","",""],
-      ["The Notebook",2004,123,7.8,630,"Dr,Ro","Nick Cassavetes","",""],
-      ["Titanic",1997,194,7.9,1300,"Dr,Ro","James Cameron","bp",""],
-      ["Brokeback Mountain",2005,134,7.7,385,"Dr,Ro","Ang Lee","",""],
-      ["Life of Pi",2012,127,7.9,675,"Ad,Dr,Fn","Ang Lee","",""],
-      ["Crouching Tiger, Hidden Dragon",2000,120,7.9,285,"Ac,Ad,Dr","Ang Lee","int",""],
-      ["Silver Linings Playbook",2012,122,7.7,750,"Co,Dr,Ro","David O. Russell","",""],
-      ["500 Days of Summer",2009,95,7.7,570,"Co,Dr,Ro","Marc Webb","","(500) Days of Summer"],
-      ["About Time",2013,123,7.8,395,"Co,Dr,Fn","Richard Curtis","tim",""],
-      ["Love Actually",2003,135,7.6,540,"Co,Dr,Ro","Richard Curtis","",""],
-      ["Notting Hill",1999,124,7.2,350,"Co,Dr,Ro","Roger Michell","",""],
-      ["10 Things I Hate About You",1999,97,7.3,395,"Co,Dr,Ro","Gil Junger","","Ten Things I Hate About You"],
-      ["Clueless",1995,97,6.9,255,"Co,Ro","Amy Heckerling","",""],
-      ["Mean Girls",2004,97,7.1,430,"Co","Mark Waters","",""],
-      ["Legally Blonde",2001,96,6.5,260,"Co,Ro","Robert Luketic","",""],
-      ["The Devil Wears Prada",2006,109,6.9,480,"Co,Dr","David Frankel","",""],
-      ["Crazy Rich Asians",2018,120,6.9,198,"Co,Dr,Ro","Jon M. Chu","",""],
-      ["Anyone But You",2023,103,6.1,115,"Co,Ro","Will Gluck","",""],
-      ["Moneyball",2011,133,7.6,475,"Bi,Dr,Sp","Bennett Miller","",""],
-      ["Ford v Ferrari",2019,152,8.1,490,"Ac,Bi,Dr","James Mangold","t250","Le Mans 66"],
-      ["Rush",2013,123,8.1,525,"Bi,Dr,Sp","Ron Howard","t250",""],
-      ["The Big Short",2015,130,7.8,495,"Bi,Co,Dr","Adam McKay","",""],
-      ["Catch Me If You Can",2002,141,8.1,1120,"Bi,Cr,Dr","Steven Spielberg","t250",""],
-      ["The Fabelmans",2022,151,7.5,128,"Dr","Steven Spielberg","",""],
-      ["Jojo Rabbit",2019,108,7.9,460,"Co,Dr,Wa","Taika Waititi","",""],
-      ["Hunt for the Wilderpeople",2016,101,7.8,145,"Ad,Co,Dr","Taika Waititi","",""],
-      ["What We Do in the Shadows",2014,86,7.6,205,"Co,Ho","Taika Waititi","",""],
-      ["The Grand Budapest Hotel",2014,99,8.1,905,"Ad,Co,Cr","Wes Anderson","t250",""],
-      ["Fantastic Mr. Fox",2009,87,7.9,278,"Ad,An,Co","Wes Anderson","",""],
-      ["Moonrise Kingdom",2012,94,7.8,378,"Co,Dr,Ro","Wes Anderson","",""],
-      ["The Royal Tenenbaums",2001,110,7.6,315,"Co,Dr","Wes Anderson","",""],
-      ["Isle of Dogs",2018,101,7.8,185,"Ad,An,Co","Wes Anderson","",""],
-      ["Rushmore",1998,93,7.6,195,"Co,Dr,Ro","Wes Anderson","",""],
-      ["Knives Out",2019,130,7.9,785,"Co,Cr,Dr","Rian Johnson","",""],
-      ["Glass Onion",2022,139,7.1,485,"Co,Cr,Dr","Rian Johnson","","Glass Onion: A Knives Out Mystery"],
-      ["Looper",2012,119,7.4,615,"Ac,Dr,SF","Rian Johnson","tim",""],
-      ["The Perks of Being a Wallflower",2012,103,7.9,555,"Dr","Stephen Chbosky","",""],
-      ["Little Miss Sunshine",2006,101,7.8,515,"Co,Dr","Jonathan Dayton","",""],
-      ["Juno",2007,96,7.5,555,"Co,Dr","Jason Reitman","",""],
-      ["The Breakfast Club",1985,97,7.8,445,"Co,Dr","John Hughes","",""],
-      ["Ferris Bueller's Day Off",1986,103,7.8,385,"Co","John Hughes","",""],
-      ["Home Alone",1990,103,7.7,665,"Co,Fa","Chris Columbus","",""],
-      ["Home Alone 2: Lost in New York",1992,120,6.9,415,"Ad,Co,Fa","Chris Columbus","","Home Alone 2"],
-      ["Mrs. Doubtfire",1993,125,7.1,295,"Co,Dr,Fa","Chris Columbus","",""],
-      ["Groundhog Day",1993,101,8.0,695,"Co,Dr,Fn","Harold Ramis","t250,tim",""],
-      ["Ghostbusters",1984,105,7.8,455,"Ac,Co,Fn","Ivan Reitman","",""],
-      ["Superbad",2007,113,7.6,645,"Co","Greg Mottola","",""],
-      ["The Hangover",2009,100,7.7,860,"Co","Todd Phillips","",""],
-      ["Joker",2019,122,8.4,1540,"Cr,Dr,Th","Todd Phillips","t250,sh",""],
-      ["Shaun of the Dead",2004,99,7.9,605,"Co,Ho","Edgar Wright","",""],
-      ["Hot Fuzz",2007,121,7.8,540,"Ac,Co,My","Edgar Wright","",""],
-      ["Scott Pilgrim vs. the World",2010,112,7.5,465,"Ac,Co,Fn","Edgar Wright","","Scott Pilgrim"],
-      ["Baby Driver",2017,113,7.5,625,"Ac,Cr,Dr","Edgar Wright","hei",""],
-      ["Monty Python and the Holy Grail",1975,91,8.2,578,"Ad,Co,Fn","Terry Gilliam","t250","Holy Grail"],
-      ["Life of Brian",1979,94,8.0,425,"Co","Terry Jones","","Monty Python's Life of Brian"],
-      ["12 Monkeys",1995,129,8.0,655,"My,SF,Th","Terry Gilliam","tim","Twelve Monkeys"],
-      ["Brazil",1985,132,7.9,210,"Dr,SF","Terry Gilliam","",""],
-      ["Airplane!",1980,88,7.7,265,"Co","Jim Abrahams","","Airplane"],
-      ["The Naked Gun",1988,85,7.6,195,"Co,Cr","David Zucker","",""],
-      ["Dumb and Dumber",1994,107,7.3,415,"Co","Peter Farrelly","",""],
-      ["Step Brothers",2008,98,6.9,325,"Co","Adam McKay","",""],
-      ["Tropic Thunder",2008,107,7.1,445,"Ac,Co,Wa","Ben Stiller","",""],
-      ["Zoolander",2001,90,6.5,295,"Co","Ben Stiller","",""],
-      ["21 Jump Street",2012,109,7.2,605,"Ac,Co,Cr","Phil Lord","",""],
-      ["22 Jump Street",2014,112,7.0,405,"Ac,Co,Cr","Phil Lord","",""],
-      ["Game Night",2018,100,6.9,275,"Ac,Co,Cr","John Francis Daley","",""],
-      ["Palm Springs",2020,90,7.4,195,"Co,Fn,My","Max Barbakow","tim",""],
-      ["The Nice Guys",2016,116,7.4,375,"Ac,Co,Cr","Shane Black","",""],
-      ["Kiss Kiss Bang Bang",2005,103,7.5,250,"Co,Cr,My","Shane Black","",""],
-      ["Ocean's Eleven",2001,116,7.7,630,"Cr,Th","Steven Soderbergh","hei","Oceans 11|Ocean's 11"],
-      ["Ocean's Twelve",2004,125,6.5,420,"Cr,Th","Steven Soderbergh","hei","Oceans 12|Ocean's 12"],
-      ["Ocean's Thirteen",2007,122,6.9,375,"Cr,Th","Steven Soderbergh","hei","Oceans 13|Ocean's 13"],
-      ["Now You See Me",2013,115,7.2,715,"Cr,My,Th","Louis Leterrier","hei",""],
-      ["The Italian Job",2003,111,7.0,385,"Ac,Cr,Th","F. Gary Gray","hei",""],
-      ["Inside Man",2006,129,7.6,445,"Cr,Dr,My","Spike Lee","hei",""],
-      ["Do the Right Thing",1989,120,8.0,115,"Co,Dr","Spike Lee","",""],
-      ["BlacKkKlansman",2018,135,7.5,295,"Bi,Co,Cr","Spike Lee","",""],
+      // Classics, Best Picture & Iconic Drama
+      ['The Shawshank Redemption', 1994, 142, 9.3, 2950, 'Dr', 'Frank Darabont', '', 'Shawshank'],
+      ['The Godfather', 1972, 175, 9.2, 2050, 'Cr,Dr', 'Francis Ford Coppola', 'bp', 'Godfather'],
+      ['The Godfather Part II', 1974, 202, 9.0, 1390, 'Cr,Dr', 'Francis Ford Coppola', 'bp', 'Godfather 2'],
+      ['The Dark Knight', 2008, 152, 9.0, 2930, 'Ac,Cr,Dr', 'Christopher Nolan', 'sh', 'Dark Knight'],
+      ['12 Angry Men', 1957, 96, 9.0, 890, 'Cr,Dr', 'Sidney Lumet', '', 'Twelve Angry Men'],
+      ['Schindler\'s List', 1993, 195, 9.0, 1480, 'Bi,Dr,Hi', 'Steven Spielberg', 'bp,wa', 'Schindlers List'],
+      ['The Lord of the Rings: The Return of the King', 2003, 201, 9.0, 2020, 'Ac,Ad,Dr,Fn', 'Peter Jackson', 'bp', 'LOTR 3|Return of the King'],
+      ['The Lord of the Rings: The Fellowship of the Ring', 2001, 178, 8.9, 2050, 'Ac,Ad,Dr,Fn', 'Peter Jackson', '', 'LOTR 1|Fellowship of the Ring'],
+      ['The Lord of the Rings: The Two Towers', 2002, 179, 8.8, 1820, 'Ac,Ad,Dr,Fn', 'Peter Jackson', '', 'LOTR 2|Two Towers'],
+      ['Pulp Fiction', 1994, 154, 8.9, 2270, 'Cr,Dr', 'Quentin Tarantino', '', ''],
+      ['Forrest Gump', 1994, 142, 8.8, 2310, 'Dr,Ro', 'Robert Zemeckis', 'bp', ''],
+      ['Fight Club', 1999, 139, 8.8, 2380, 'Dr', 'David Fincher', '', ''],
+      ['Inception', 2010, 148, 8.8, 2600, 'Ac,Ad,Sc', 'Christopher Nolan', 'hei', ''],
+      ['Goodfellas', 1990, 145, 8.7, 1290, 'Bi,Cr,Dr', 'Martin Scorsese', '', 'Good Fellas'],
+      ['Interstellar', 2014, 169, 8.7, 2180, 'Ad,Dr,Sc', 'Christopher Nolan', 'spc,tim', ''],
+      ['The Matrix', 1999, 136, 8.7, 2100, 'Ac,Sc', 'Lana Wachowski', '', 'Matrix'],
+      ['Se7en', 1995, 127, 8.6, 1840, 'Cr,Dr,My,Th', 'David Fincher', '', 'Seven'],
+      ['The Silence of the Lambs', 1991, 118, 8.6, 1580, 'Cr,Dr,Th', 'Jonathan Demme', 'bp', 'Silence of the Lambs'],
+      ['Saving Private Ryan', 1998, 169, 8.6, 1520, 'Dr,Wa', 'Steven Spielberg', '', ''],
+      ['The Green Mile', 1999, 189, 8.6, 1440, 'Cr,Dr,Fn', 'Frank Darabont', '', ''],
+      ['Parasite', 2019, 132, 8.5, 1000, 'Dr,Th', 'Bong Joon Ho', 'bp,int', 'Gisaengchung'],
+      ['Gladiator', 2000, 155, 8.5, 1680, 'Ac,Ad,Dr', 'Ridley Scott', 'bp', ''],
+      ['The Departed', 2006, 151, 8.5, 1450, 'Cr,Dr,Th', 'Martin Scorsese', 'bp', ''],
+      ['Whiplash', 2014, 106, 8.5, 1020, 'Dr,Mu', 'Damien Chazelle', '', ''],
+      ['The Prestige', 2006, 130, 8.5, 1470, 'Dr,My,Sc', 'Christopher Nolan', '', ''],
+      ['Casablanca', 1942, 102, 8.5, 615, 'Dr,Ro,Wa', 'Michael Curtiz', 'bp', ''],
+      ['Rear Window', 1954, 112, 8.5, 530, 'My,Th', 'Alfred Hitchcock', '', ''],
+      ['Psycho', 1960, 109, 8.5, 730, 'Ho,My,Th', 'Alfred Hitchcock', '', ''],
+      ['Vertigo', 1958, 128, 8.3, 435, 'My,Ro,Th', 'Alfred Hitchcock', '', ''],
+      ['Citizen Kane', 1941, 119, 8.3, 470, 'Dr,My', 'Orson Welles', '', ''],
+      ['Sunset Boulevard', 1950, 110, 8.4, 242, 'Dr,No', 'Billy Wilder', '', 'Sunset Blvd'],
+      ['Double Indemnity', 1944, 107, 8.3, 170, 'Cr,Dr,No', 'Billy Wilder', '', ''],
+      ['Some Like It Hot', 1959, 121, 8.2, 288, 'Co,Mu,Ro', 'Billy Wilder', '', ''],
+      ['The Apartment', 1960, 125, 8.3, 200, 'Co,Dr,Ro', 'Billy Wilder', 'bp', ''],
+      ['2001: A Space Odyssey', 1968, 149, 8.3, 735, 'Ad,Sc', 'Stanley Kubrick', 'spc', '2001'],
+      ['The Shining', 1980, 146, 8.4, 1130, 'Dr,Ho', 'Stanley Kubrick', '', ''],
+      ['A Clockwork Orange', 1971, 136, 8.2, 895, 'Cr,Sc', 'Stanley Kubrick', '', ''],
+      ['Dr. Strangelove', 1964, 95, 8.3, 525, 'Co,Wa', 'Stanley Kubrick', '', 'Dr Strangelove'],
+      ['Oppenheimer', 2023, 180, 8.3, 810, 'Bi,Dr,Hi', 'Christopher Nolan', 'bp', ''],
+      ['Everything Everywhere All at Once', 2022, 139, 7.8, 550, 'Ac,Ad,Co,Sc', 'Daniel Kwan', 'bp,a24', 'EEAAO'],
+      ['Moonlight', 2016, 111, 7.4, 338, 'Dr', 'Barry Jenkins', 'bp,a24', ''],
+      ['No Country for Old Men', 2007, 122, 8.2, 1085, 'Cr,Dr,Th,We', 'Joel Coen', 'bp', ''],
+      ['Nomadland', 2020, 107, 7.3, 190, 'Dr', 'Chloé Zhao', 'bp', ''],
+      ['The Hurt Locker', 2008, 131, 7.5, 480, 'Dr,Th,Wa', 'Kathryn Bigelow', 'bp', ''],
+      ['Anora', 2024, 139, 7.8, 120, 'Co,Dr,Ro', 'Sean Baker', 'bp', ''],
+      ['Green Book', 2018, 130, 8.2, 595, 'Bi,Co,Dr,Mu', 'Peter Farrelly', 'bp', ''],
+      ['Spotlight', 2015, 129, 8.1, 510, 'Bi,Cr,Dr', 'Tom McCarthy', 'bp', ''],
+      ['12 Years a Slave', 2013, 134, 8.1, 750, 'Bi,Dr,Hi', 'Steve McQueen', 'bp', ''],
+      ['Amadeus', 1984, 160, 8.4, 435, 'Bi,Dr,Mu', 'Milos Forman', 'bp', ''],
+      ['Lawrence of Arabia', 1962, 227, 8.3, 320, 'Ad,Bi,Dr,Wa', 'David Lean', 'bp', ''],
+      ['Braveheart', 1995, 178, 8.3, 1105, 'Bi,Dr,Hi,Wa', 'Mel Gibson', 'bp', ''],
+      ['Titanic', 1997, 194, 7.9, 1310, 'Dr,Ro', 'James Cameron', 'bp', ''],
+      ['The Sting', 1973, 129, 8.3, 285, 'Co,Cr,Dr', 'George Roy Hill', 'bp,hei', ''],
 
-      // --- MUSICALS & MUSIC-DRIVEN FILMS (105+ FILMS!) ---
-      ["High School Musical",2006,98,5.6,95,"Co,Dr,Fa,Ms,Mu,Ro","Kenny Ortega","dis","HSM|HSM 1|High School Musical 1"],
-      ["High School Musical 2",2007,104,5.4,62,"Co,Dr,Fa,Ms,Mu,Ro","Kenny Ortega","dis","HSM 2"],
-      ["High School Musical 3: Senior Year",2008,112,5.0,65,"Co,Dr,Fa,Ms,Mu,Ro","Kenny Ortega","dis","High School Musical 3|HSM 3"],
-      ["Camp Rock",2008,94,5.2,48,"Co,Fa,Mu,Ms,Ro","Matthew Diamond","dis","Camp Rock 1"],
-      ["Camp Rock 2: The Final Jam",2010,97,5.3,29,"Co,Fa,Mu,Ms,Ro","Paul Hoen","dis","Camp Rock 2"],
-      ["Descendants",2015,112,6.3,34,"Ac,Ad,Fa,Ms,Mu","Kenny Ortega","dis","Descendants 1"],
-      ["Descendants 2",2017,111,6.4,19,"Ac,Ad,Fa,Ms,Mu","Kenny Ortega","dis",""],
-      ["Descendants 3",2019,106,6.4,17,"Ac,Ad,Fa,Ms,Mu","Kenny Ortega","dis",""],
-      ["Lemonade Mouth",2011,106,6.9,26,"Co,Dr,Fa,Ms,Mu","Patricia Riggen","dis",""],
-      ["Teen Beach Movie",2013,95,5.9,14,"Co,Fa,Fn,Ms,Mu","Jeffrey Hornaday","dis",""],
-      ["Hannah Montana: The Movie",2009,102,4.6,44,"Co,Dr,Fa,Mu,Ro","Peter Chelsom","dis","Hannah Montana Movie"],
-      ["Pitch Perfect",2012,112,7.1,330,"Co,Mu,Ro","Jason Moore","","Pitch Perfect 1"],
-      ["Pitch Perfect 2",2015,115,6.4,168,"Co,Mu","Elizabeth Banks","",""],
-      ["Pitch Perfect 3",2017,93,5.8,85,"Co,Mu","Trish Sie","",""],
-      ["La La Land",2016,128,8.0,695,"Co,Dr,Mu,Ms,Ro","Damien Chazelle","",""],
-      ["Whiplash",2014,106,8.5,1020,"Dr,Mu","Damien Chazelle","t250",""],
-      ["The Greatest Showman",2017,105,7.5,320,"Bi,Dr,Ms,Mu","Michael Gracey","",""],
-      ["Mamma Mia!",2008,108,6.5,280,"Co,Ms,Mu,Ro","Phyllida Lloyd","","Mamma Mia|Mamma Mia 1"],
-      ["Mamma Mia! Here We Go Again",2018,114,6.6,115,"Co,Ms,Mu,Ro","Ol Parker","","Mamma Mia 2"],
-      ["Wicked",2024,160,7.5,145,"Fa,Fn,Ms,Mu,Ro","Jon M. Chu","","Wicked Part One"],
-      ["In the Heights",2021,143,7.3,58,"Dr,Ms,Mu,Ro","Jon M. Chu","",""],
-      ["Wonka",2023,116,7.0,165,"Ad,Co,Fa,Fn,Ms,Mu","Paul King","",""],
-      ["Willy Wonka & the Chocolate Factory",1971,100,7.8,225,"Ad,Fa,Fn,Ms","Mel Stuart","","Willy Wonka"],
-      ["Charlie and the Chocolate Factory",2005,115,6.7,530,"Ad,Co,Fa,Fn,Ms","Tim Burton","",""],
-      ["Hamilton",2020,160,8.3,118,"Bi,Dr,Hi,Ms,Mu","Thomas Kail","t250",""],
-      ["tick, tick... BOOM!",2021,115,7.5,118,"Bi,Dr,Ms,Mu","Lin-Manuel Miranda","","Tick Tick Boom"],
-      ["Grease",1978,110,7.2,305,"Co,Ms,Mu,Ro","Randal Kleiser","",""],
-      ["Grease 2",1982,115,4.6,34,"Co,Ms,Mu,Ro","Patricia Birch","",""],
-      ["Dirty Dancing",1987,100,7.0,255,"Dr,Mu,Ro","Emile Ardolino","",""],
-      ["Footloose",1984,107,6.6,88,"Dr,Mu,Ro","Herbert Ross","",""],
-      ["Saturday Night Fever",1977,118,6.8,92,"Dr,Mu","John Badham","",""],
-      ["Flashdance",1983,95,6.2,62,"Dr,Mu,Ro","Adrian Lyne","",""],
-      ["The Sound of Music",1965,172,8.1,265,"Bi,Dr,Fa,Ms,Mu","Robert Wise","bp,t250",""],
-      ["West Side Story",1961,153,7.6,125,"Cr,Dr,Ms,Mu,Ro","Robert Wise","bp",""],
-      ["West Side Story",2021,156,7.1,98,"Cr,Dr,Ms,Mu,Ro","Steven Spielberg","",""],
-      ["Singin' in the Rain",1952,103,8.3,265,"Co,Ms,Mu,Ro","Stanley Donen","t250","Singing in the Rain"],
-      ["The Wizard of Oz",1939,102,8.1,435,"Ad,Fa,Fn,Ms","Victor Fleming","t250",""],
-      ["Mary Poppins",1964,139,7.8,190,"Co,Fa,Fn,Ms","Robert Stevenson","dis",""],
-      ["Mary Poppins Returns",2018,130,6.7,95,"Co,Fa,Fn,Ms","Rob Marshall","dis",""],
-      ["Chicago",2002,113,7.2,250,"Co,Cr,Ms,Mu","Rob Marshall","bp",""],
-      ["Into the Woods",2014,125,5.9,145,"Ad,Co,Dr,Fn,Ms","Rob Marshall","dis",""],
-      ["Les Misérables",2012,158,7.5,350,"Dr,Ms,Mu,Ro","Tom Hooper","","Les Miserables"],
-      ["Moulin Rouge!",2001,127,7.6,305,"Dr,Ms,Mu,Ro","Baz Luhrmann","","Moulin Rouge"],
-      ["Elvis",2022,159,7.3,245,"Bi,Dr,Mu","Baz Luhrmann","",""],
-      ["Bohemian Rhapsody",2018,134,7.9,605,"Bi,Dr,Mu","Bryan Singer","",""],
-      ["Rocketman",2019,121,7.3,210,"Bi,Dr,Mu,Ms","Dexter Fletcher","",""],
-      ["A Star Is Born",2018,136,7.6,425,"Dr,Mu,Ro","Bradley Cooper","",""],
-      ["A Star Is Born",1954,154,7.6,18,"Dr,Ms,Mu,Ro","George Cukor","",""],
-      ["Walk the Line",2005,136,7.8,265,"Bi,Dr,Mu,Ro","James Mangold","",""],
-      ["A Complete Unknown",2024,141,7.5,65,"Bi,Dr,Mu","James Mangold","",""],
-      ["Ray",2004,152,7.7,158,"Bi,Dr,Mu","Taylor Hackford","",""],
-      ["Straight Outta Compton",2015,147,7.8,220,"Bi,Dr,Hi,Mu","F. Gary Gray","",""],
-      ["8 Mile",2002,110,7.2,330,"Dr,Mu","Curtis Hanson","","Eight Mile"],
-      ["School of Rock",2003,109,7.2,335,"Co,Mu","Richard Linklater","","The School of Rock"],
-      ["Almost Famous",2000,122,7.9,295,"Ad,Co,Dr,Mu","Cameron Crowe","",""],
-      ["Sing Street",2016,106,7.9,105,"Co,Dr,Mu,Ro","John Carney","",""],
-      ["Once",2007,86,7.8,125,"Dr,Mu,Ro","John Carney","",""],
-      ["Begin Again",2013,104,7.4,162,"Co,Dr,Mu","John Carney","",""],
-      ["The Blues Brothers",1980,133,7.9,218,"Ac,Ad,Co,Mu,Ms","John Landis","",""],
-      ["This Is Spinal Tap",1984,82,7.9,148,"Co,Mu","Rob Reiner","","Spinal Tap"],
-      ["The Rocky Horror Picture Show",1975,100,7.4,168,"Co,Ho,Ms,Mu","Jim Sharman","","Rocky Horror"],
-      ["Little Shop of Horrors",1986,94,7.1,85,"Co,Ho,Ms,Mu","Frank Oz","",""],
-      ["Sweeney Todd: The Demon Barber of Fleet Street",2007,116,7.3,390,"Dr,Ho,Ms,Mu","Tim Burton","","Sweeney Todd"],
-      ["The Nightmare Before Christmas",1993,76,7.9,385,"An,Fa,Fn,Ms","Henry Selick","dis",""],
-      ["Corpse Bride",2005,77,7.4,310,"An,Dr,Fa,Fn,Ms","Tim Burton","",""],
-      ["The Phantom of the Opera",2004,143,7.2,132,"Dr,Ms,Mu,Ro","Joel Schumacher","","Phantom of the Opera"],
-      ["Hairspray",2007,117,6.7,138,"Co,Dr,Ms,Mu","Adam Shankman","",""],
-      ["Dreamgirls",2006,130,6.6,82,"Dr,Mu,Ms","Bill Condon","",""],
-      ["Burlesque",2010,119,6.4,95,"Dr,Mu,Ms,Ro","Steve Antin","",""],
-      ["Cabaret",1972,124,7.8,62,"Dr,Ms,Mu","Bob Fosse","",""],
-      ["All That Jazz",1979,123,7.8,36,"Dr,Ms,Mu","Bob Fosse","",""],
-      ["Fiddler on the Roof",1971,181,8.0,49,"Dr,Fa,Ms,Mu","Norman Jewison","",""],
-      ["My Fair Lady",1964,170,7.7,104,"Dr,Fa,Ms,Mu","George Cukor","bp",""],
-      ["Oliver!",1968,153,7.4,42,"Dr,Fa,Ms","Carol Reed","bp","Oliver"],
-      ["An American in Paris",1951,114,7.2,38,"Dr,Ms,Mu,Ro","Vincente Minnelli","bp",""],
-      ["Gigi",1958,115,6.6,25,"Co,Ms,Mu,Ro","Vincente Minnelli","bp",""],
-      ["The Umbrellas of Cherbourg",1964,91,7.8,34,"Dr,Ms,Mu,Ro","Jacques Demy","int","Les Parapluies de Cherbourg"],
-      ["Dancer in the Dark",2000,140,7.9,118,"Cr,Dr,Ms,Mu","Lars von Trier","",""],
-      ["Annie",1982,127,6.6,48,"Co,Dr,Fa,Ms","John Huston","",""],
-      ["Matilda the Musical",2022,117,7.0,45,"Co,Dr,Fa,Ms","Matthew Warchus","","Roald Dahl's Matilda the Musical"],
-      ["Rent",2005,135,6.8,65,"Dr,Ms,Mu,Ro","Chris Columbus","",""],
-      ["Across the Universe",2007,133,7.3,120,"Dr,Fn,Hi,Ms,Mu,Ro","Julie Taymor","",""],
-      ["Rocketman",2019,121,7.3,210,"Bi,Dr,Mu,Ms","Dexter Fletcher","",""],
-      ["Sound of Metal",2019,120,7.7,158,"Dr,Mu","Darius Marder","",""],
-      ["Green Room",2015,95,7.0,145,"Ho,Mu,Th","Jeremy Saulnier","a24",""],
-      ["Purple Rain",1984,111,6.5,28,"Dr,Mu,Ms","Albert Magnoli","",""],
-      ["A Hard Day's Night",1964,87,7.5,48,"Co,Ms,Mu","Richard Lester","",""],
-      ["Pink Floyd: The Wall",1982,95,8.0,88,"An,Dr,Fn,Mu,Ms","Alan Parker","","The Wall"],
-      ["Tenacious D in The Pick of Destiny",2006,94,6.8,132,"Ad,Co,Mu,Ms","Liam Lynch","","The Pick of Destiny"],
-      ["Sing",2016,108,7.1,195,"An,Co,Fa,Mu,Ms","Garth Jennings","","Sing 1"],
-      ["Sing 2",2021,110,7.4,95,"Ad,An,Co,Fa,Mu,Ms","Garth Jennings","",""],
-      ["Trolls",2016,92,6.5,112,"Ad,An,Co,Fa,Ms","Mike Mitchell","",""],
-      ["Frozen",2013,102,7.4,675,"Ad,An,Co,Fa,Fn,Ms","Chris Buck","dis","Frozen 1"],
-      ["Frozen II",2019,103,6.8,205,"Ad,An,Co,Fa,Fn,Ms","Chris Buck","dis","Frozen 2"],
-      ["Encanto",2021,102,7.2,265,"An,Co,Fa,Fn,Ms","Jared Bush","dis",""],
-      ["Moana",2016,107,7.6,390,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
-      ["Moana 2",2024,100,6.8,65,"Ad,An,Co,Fa,Fn,Ms","David G. Derrick Jr.","dis",""],
-      ["Tangled",2010,100,7.7,505,"Ad,An,Co,Fa,Fn,Ms","Nathan Greno","dis",""],
-      ["The Lion King",1994,88,8.5,1160,"Ad,An,Dr,Fa,Ms","Roger Allers","t250,dis",""],
-      ["Aladdin",1992,90,8.0,475,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
-      ["Beauty and the Beast",1991,84,8.0,485,"An,Fa,Fn,Ms,Ro","Gary Trousdale","dis",""],
-      ["The Little Mermaid",1989,83,7.6,295,"Ad,An,Fa,Fn,Ms","Ron Clements","dis",""],
-      ["Mulan",1998,87,7.7,325,"Ad,An,Fa,Ms","Tony Bancroft","dis",""],
-      ["Hercules",1997,93,7.3,260,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
-      ["Tarzan",1999,88,7.3,255,"Ad,An,Fa,Ms","Chris Buck","dis",""],
-      ["The Princess and the Frog",2009,97,7.1,162,"Ad,An,Co,Fa,Fn,Ms","Ron Clements","dis",""],
-      ["The Prince of Egypt",1998,99,7.2,148,"Ad,An,Dr,Fa,Ms","Brenda Chapman","",""],
-      ["Coco",2017,105,8.4,615,"Ad,An,Dr,Fa,Mu,Ms","Lee Unkrich","t250,pix,dis",""],
-      ["Soul",2020,100,8.0,395,"Ad,An,Co,Dr,Fa,Mu","Pete Docter","pix,dis",""],
-      ["The Jungle Book",1967,78,7.6,198,"Ad,An,Fa,Ms","Wolfgang Reitherman","dis",""],
-      ["Snow White and the Seven Dwarfs",1937,83,7.6,220,"Ad,An,Fa,Fn,Ms","David Hand","dis","Snow White"],
-      ["Pinocchio",1940,88,7.5,165,"Ad,An,Co,Fa,Fn,Ms","Ben Sharpsteen","dis",""],
-      ["Fantasia",1940,125,7.7,106,"An,Fa,Fn,Mu","James Algar","dis",""],
-      ["Cinderella",1950,74,7.3,178,"An,Fa,Fn,Ms,Ro","Clyde Geronimi","dis",""],
-      ["Sleeping Beauty",1959,75,7.2,162,"An,Fa,Fn,Ms,Ro","Clyde Geronimi","dis",""],
-      ["The Greatest Hits",2024,94,6.5,14,"Dr,Fn,Mu,Ro","Ned Benson","tim",""],
-      ["Step Up",2006,104,6.5,126,"Cr,Dr,Mu,Ro","Anne Fletcher","",""],
-      ["Sister Act",1992,100,6.5,112,"Co,Cr,Fa,Mu","Emile Ardolino","",""],
-      ["Anastasia",1997,94,7.1,148,"Ad,An,Dr,Fa,Fn,Ms","Don Bluth","",""],
-      ["The Muppet Movie",1979,95,7.6,41,"Ad,Co,Fa,Ms","James Frawley","",""],
-      ["The Muppet Christmas Carol",1992,85,7.8,74,"Co,Dr,Fa,Fn,Ms","Brian Henson","dis",""],
-      ["South Park: Bigger, Longer & Uncut",1999,81,7.7,168,"An,Co,Fn,Ms","Trey Parker","",""],
-      ["Team America: World Police",2004,98,7.2,172,"Ac,Co,Ms","Trey Parker","",""],
-      ["RRR",2022,187,7.8,175,"Ac,Dr,Ms","S.S. Rajamouli","int",""],
-      ["Lagaan",2001,224,8.1,122,"Dr,Ms,Sp","Ashutosh Gowariker","int",""],
+      // Sci-Fi, Space & Time Travel
+      ['Alien', 1979, 117, 8.5, 980, 'Ho,Sc', 'Ridley Scott', 'spc', ''],
+      ['Aliens', 1986, 137, 8.4, 785, 'Ac,Ad,Sc,Th', 'James Cameron', 'spc', ''],
+      ['Blade Runner', 1982, 117, 8.1, 835, 'Ac,Dr,Sc,Th', 'Ridley Scott', '', ''],
+      ['Blade Runner 2049', 2017, 164, 8.0, 685, 'Ac,Dr,My,Sc', 'Denis Villeneuve', '', ''],
+      ['Dune: Part Two', 2024, 166, 8.5, 540, 'Ac,Ad,Dr,Sc', 'Denis Villeneuve', 'spc', 'Dune 2'],
+      ['Dune', 2021, 155, 8.0, 895, 'Ac,Ad,Dr,Sc', 'Denis Villeneuve', 'spc', 'Dune Part One'],
+      ['Arrival', 2016, 116, 7.9, 790, 'Dr,My,Sc', 'Denis Villeneuve', '', ''],
+      ['Star Wars: Episode IV - A New Hope', 1977, 121, 8.6, 1475, 'Ac,Ad,Fn,Sc', 'George Lucas', 'spc', 'Star Wars|A New Hope'],
+      ['Star Wars: Episode V - The Empire Strikes Back', 1980, 124, 8.7, 1405, 'Ac,Ad,Fn,Sc', 'Irvin Kershner', 'spc', 'Empire Strikes Back'],
+      ['The Martian', 2015, 144, 8.0, 945, 'Ad,Dr,Sc', 'Ridley Scott', 'spc', ''],
+      ['Gravity', 2013, 91, 7.7, 870, 'Dr,Sc,Th', 'Alfonso Cuarón', 'spc', ''],
+      ['Moon', 2009, 97, 7.8, 385, 'Dr,My,Sc', 'Duncan Jones', 'spc', ''],
+      ['Apollo 13', 1995, 140, 7.7, 325, 'Ad,Dr,Hi', 'Ron Howard', 'spc', ''],
+      ['Guardians of the Galaxy', 2014, 121, 8.0, 1295, 'Ac,Ad,Co,Sc', 'James Gunn', 'spc,sh', ''],
+      ['Back to the Future', 1985, 116, 8.5, 1345, 'Ad,Co,Sc', 'Robert Zemeckis', 'tim', ''],
+      ['Terminator 2: Judgment Day', 1991, 137, 8.6, 1200, 'Ac,Ad,Sc', 'James Cameron', 'tim', 'Terminator 2|T2'],
+      ['The Terminator', 1984, 107, 8.1, 940, 'Ac,Ad,Sc', 'James Cameron', 'tim', ''],
+      ['Groundhog Day', 1993, 101, 8.0, 700, 'Co,Dr,Fn,Ro', 'Harold Ramis', 'tim', ''],
+      ['Edge of Tomorrow', 2014, 113, 7.9, 755, 'Ac,Ad,Sc', 'Doug Liman', 'tim', 'Live Die Repeat'],
+      ['12 Monkeys', 1995, 129, 8.0, 655, 'My,Sc,Th', 'Terry Gilliam', 'tim', 'Twelve Monkeys'],
+      ['Looper', 2012, 119, 7.4, 615, 'Ac,Dr,Sc', 'Rian Johnson', 'tim', ''],
+      ['About Time', 2013, 123, 7.8, 395, 'Co,Dr,Fn,Ro', 'Richard Curtis', 'tim', ''],
+      ['Palm Springs', 2020, 90, 7.4, 200, 'Co,Fn,My,Ro', 'Max Barbakow', 'tim', ''],
+      ['Primer', 2004, 77, 6.8, 116, 'Dr,Sc,Th', 'Shane Carruth', 'tim', ''],
+      ['Timecrimes', 2007, 92, 7.1, 70, 'Ho,My,Sc,Th', 'Nacho Vigalondo', 'tim,int', 'Los cronocrimenes'],
+      ['Aniara', 2018, 106, 6.2, 23, 'Dr,Sc', 'Pella Kågerman', 'spc,int', ''],
+      ['Ex Machina', 2014, 108, 7.7, 610, 'Dr,Sc,Th', 'Alex Garland', 'a24', ''],
+      ['The Thing', 1982, 109, 8.2, 480, 'Ho,My,Sc', 'John Carpenter', '', ''],
+      ['Jurassic Park', 1993, 127, 8.2, 1090, 'Ac,Ad,Sc', 'Steven Spielberg', '', ''],
+      ['E.T. the Extra-Terrestrial', 1982, 115, 7.9, 445, 'Ad,Fa,Sc', 'Steven Spielberg', '', 'ET'],
+      ['Metropolis', 1927, 153, 8.3, 190, 'Dr,Sc', 'Fritz Lang', 'int', ''],
 
-      // --- MAJOR FRANCHISES (LOTR, STAR WARS, HARRY POTTER, MCU, PIRATES, ETC.) ---
-      ["The Lord of the Rings: The Fellowship of the Ring",2001,178,8.9,2040,"Ac,Ad,Dr,Fn","Peter Jackson","t250","LOTR 1|Fellowship of the Ring|Lord of the Rings 1"],
-      ["The Lord of the Rings: The Two Towers",2002,179,8.8,1820,"Ac,Ad,Dr,Fn","Peter Jackson","t250","LOTR 2|The Two Towers|Lord of the Rings 2"],
-      ["The Lord of the Rings: The Return of the King",2003,201,9.0,2010,"Ac,Ad,Dr,Fn","Peter Jackson","bp,t250","LOTR 3|Return of the King|Lord of the Rings 3"],
-      ["The Hobbit: An Unexpected Journey",2012,169,7.8,885,"Ad,Fn","Peter Jackson","","Hobbit 1"],
-      ["The Hobbit: The Desolation of Smaug",2013,161,7.8,715,"Ad,Fn","Peter Jackson","","Hobbit 2"],
-      ["The Hobbit: The Battle of the Five Armies",2014,144,7.4,580,"Ad,Fn","Peter Jackson","","Hobbit 3"],
-      ["Star Wars: Episode IV - A New Hope",1977,121,8.6,1470,"Ac,Ad,Fn,SF","George Lucas","t250,spc","Star Wars|Star Wars 4|A New Hope"],
-      ["Star Wars: Episode V - The Empire Strikes Back",1980,124,8.7,1400,"Ac,Ad,Fn,SF","Irvin Kershner","t250,spc","The Empire Strikes Back|Star Wars 5|Empire Strikes Back"],
-      ["Star Wars: Episode VI - Return of the Jedi",1983,131,8.3,1140,"Ac,Ad,Fn,SF","Richard Marquand","t250,spc","Return of the Jedi|Star Wars 6"],
-      ["Star Wars: Episode I - The Phantom Menace",1999,136,6.5,870,"Ac,Ad,Fn,SF","George Lucas","spc","The Phantom Menace|Star Wars 1"],
-      ["Star Wars: Episode II - Attack of the Clones",2002,142,6.6,770,"Ac,Ad,Fn,SF","George Lucas","spc","Attack of the Clones|Star Wars 2"],
-      ["Star Wars: Episode III - Revenge of the Sith",2005,140,7.6,860,"Ac,Ad,Fn,SF","George Lucas","spc","Revenge of the Sith|Star Wars 3"],
-      ["Star Wars: Episode VII - The Force Awakens",2015,138,7.8,985,"Ac,Ad,SF","J.J. Abrams","spc","The Force Awakens|Star Wars 7"],
-      ["Rogue One: A Star Wars Story",2016,133,7.8,700,"Ac,Ad,SF","Gareth Edwards","spc","Rogue One"],
-      ["Harry Potter and the Sorcerer's Stone",2001,152,7.6,875,"Ad,Fa,Fn","Chris Columbus","","Harry Potter 1|Harry Potter and the Philosopher's Stone"],
-      ["Harry Potter and the Chamber of Secrets",2002,161,7.4,710,"Ad,Fa,Fn","Chris Columbus","","Harry Potter 2"],
-      ["Harry Potter and the Prisoner of Azkaban",2004,142,7.9,705,"Ad,Fa,Fn","Alfonso Cuaron","tim","Harry Potter 3"],
-      ["Harry Potter and the Goblet of Fire",2005,157,7.7,695,"Ad,Fa,Fn","Mike Newell","","Harry Potter 4"],
-      ["Harry Potter and the Order of the Phoenix",2007,138,7.5,645,"Ac,Ad,Fa,Fn","David Yates","","Harry Potter 5"],
-      ["Harry Potter and the Half-Blood Prince",2009,153,7.6,610,"Ac,Ad,Fa,Fn","David Yates","","Harry Potter 6"],
-      ["Harry Potter and the Deathly Hallows: Part 1",2010,146,7.7,610,"Ad,Fa,Fn","David Yates","","Harry Potter 7"],
-      ["Harry Potter and the Deathly Hallows: Part 2",2011,130,8.1,965,"Ad,Fa,Fn","David Yates","t250","Harry Potter 8"],
-      ["Iron Man",2008,126,7.9,1150,"Ac,Ad,SF","Jon Favreau","sh,mcu","Iron Man 1"],
-      ["The Avengers",2012,143,8.0,1475,"Ac,SF","Joss Whedon","sh,mcu","Avengers 1"],
-      ["Captain America: The Winter Soldier",2014,136,7.7,915,"Ac,Ad,SF","Anthony Russo","sh,mcu","Winter Soldier"],
-      ["Guardians of the Galaxy",2014,121,8.0,1290,"Ac,Ad,Co,SF","James Gunn","sh,mcu,spc","Guardians of the Galaxy 1"],
-      ["Guardians of the Galaxy Vol. 2",2017,136,7.6,775,"Ac,Ad,Co,SF","James Gunn","sh,mcu,spc","Guardians of the Galaxy 2"],
-      ["Guardians of the Galaxy Vol. 3",2023,150,7.9,405,"Ac,Ad,Co,SF","James Gunn","sh,mcu,spc","Guardians of the Galaxy 3"],
-      ["Thor: Ragnarok",2017,130,7.9,830,"Ac,Ad,Co,SF","Taika Waititi","sh,mcu,spc","Thor 3"],
-      ["Black Panther",2018,134,7.3,855,"Ac,Ad,SF","Ryan Coogler","sh,mcu",""],
-      ["Avengers: Infinity War",2018,149,8.4,1235,"Ac,Ad,SF","Anthony Russo","t250,sh,mcu,spc","Infinity War"],
-      ["Avengers: Endgame",2019,181,8.4,1300,"Ac,Ad,Dr,SF","Anthony Russo","t250,sh,mcu,tim","Endgame"],
-      ["Spider-Man",2002,121,7.4,895,"Ac,Ad,SF","Sam Raimi","sh","Spiderman|Spider-Man 1"],
-      ["Spider-Man 2",2004,127,7.5,725,"Ac,Ad,SF","Sam Raimi","sh","Spiderman 2"],
-      ["Spider-Man: Homecoming",2017,133,7.4,735,"Ac,Ad,SF","Jon Watts","sh,mcu","Spiderman Homecoming"],
-      ["Spider-Man: No Way Home",2021,148,8.2,905,"Ac,Ad,Fn,SF","Jon Watts","t250,sh,mcu","No Way Home"],
-      ["Spider-Man: Into the Spider-Verse",2018,117,8.4,695,"Ac,Ad,An,SF","Bob Persichetti","t250,sh","Into the Spider-Verse|Spider-Verse 1"],
-      ["Spider-Man: Across the Spider-Verse",2023,140,8.6,410,"Ac,Ad,An,SF","Joaquim Dos Santos","t250,sh","Across the Spider-Verse|Spider-Verse 2"],
-      ["Logan",2017,137,8.1,855,"Ac,Dr,SF","James Mangold","t250,sh",""],
-      ["Deadpool",2016,108,8.0,1165,"Ac,Co,SF","Tim Miller","sh","Deadpool 1"],
-      ["Deadpool & Wolverine",2024,128,7.6,375,"Ac,Ad,Co,SF","Shawn Levy","sh,mcu","Deadpool 3"],
-      ["The Batman",2022,176,7.8,825,"Ac,Cr,Dr","Matt Reeves","sh",""],
-      ["Pirates of the Caribbean: The Curse of the Black Pearl",2003,143,8.1,1230,"Ac,Ad,Fn","Gore Verbinski","t250,dis","Pirates of the Caribbean|Pirates of the Caribbean 1"],
-      ["Pirates of the Caribbean: Dead Man's Chest",2006,151,7.4,775,"Ac,Ad,Fn","Gore Verbinski","dis","Pirates of the Caribbean 2|Dead Man's Chest"],
-      ["Pirates of the Caribbean: At World's End",2007,169,7.1,705,"Ac,Ad,Fn","Gore Verbinski","dis","Pirates of the Caribbean 3|At World's End"],
-      ["Raiders of the Lost Ark",1981,115,8.4,1050,"Ac,Ad","Steven Spielberg","t250","Indiana Jones 1|Indiana Jones and the Raiders of the Lost Ark"],
-      ["Indiana Jones and the Last Crusade",1989,127,8.2,825,"Ac,Ad","Steven Spielberg","t250","Indiana Jones 3|The Last Crusade"],
-      ["Indiana Jones and the Temple of Doom",1984,118,7.5,540,"Ac,Ad","Steven Spielberg","","Indiana Jones 2|Temple of Doom"],
-      ["Jurassic Park",1993,127,8.2,1085,"Ac,Ad,SF","Steven Spielberg","t250","Jurassic Park 1"],
-      ["Jurassic World",2015,124,6.9,690,"Ac,Ad,SF","Colin Trevorrow","",""],
-      ["Back to the Future",1985,116,8.5,1340,"Ad,Co,SF","Robert Zemeckis","t250,tim","Back to the Future 1"],
-      ["Back to the Future Part II",1989,108,7.8,635,"Ad,Co,SF","Robert Zemeckis","tim","Back to the Future 2"],
-      ["Back to the Future Part III",1990,118,7.4,495,"Ad,Co,SF,We","Robert Zemeckis","tim","Back to the Future 3"],
-      ["The Matrix",1999,136,8.7,2090,"Ac,SF","Lana Wachowski","t250","Matrix 1"],
-      ["The Matrix Reloaded",2003,138,7.2,635,"Ac,SF","Lana Wachowski","","Matrix 2"],
-      ["Terminator 2: Judgment Day",1991,137,8.6,1195,"Ac,Ad,SF","James Cameron","t250,tim","Terminator 2|T2"],
-      ["The Terminator",1984,107,8.1,940,"Ac,Ad,SF","James Cameron","t250,tim","Terminator 1"],
-      ["Avatar",2009,162,7.9,1405,"Ac,Ad,Fn,SF","James Cameron","spc","Avatar 1"],
-      ["Avatar: The Way of Water",2022,192,7.5,510,"Ac,Ad,Fn,SF","James Cameron","spc","Avatar 2"],
-      ["Dune",2021,155,8.0,895,"Ac,Ad,Dr,SF","Denis Villeneuve","spc","Dune Part One|Dune 1"],
-      ["Dune: Part Two",2024,166,8.5,535,"Ac,Ad,Dr,SF","Denis Villeneuve","t250,spc","Dune 2"],
-      ["Dune",1984,137,6.3,185,"Ac,Ad,SF","David Lynch","spc",""],
-      ["Mad Max: Fury Road",2015,120,8.1,1135,"Ac,Ad,SF","George Miller","t250","Fury Road"],
-      ["Furiosa: A Mad Max Saga",2024,148,7.5,240,"Ac,Ad,SF","George Miller","","Furiosa"],
-      ["Top Gun",1986,110,6.9,505,"Ac,Dr","Tony Scott","","Top Gun 1"],
-      ["Top Gun: Maverick",2022,130,8.2,730,"Ac,Dr","Joseph Kosinski","t250","Top Gun 2"],
-      ["Die Hard",1988,132,8.2,960,"Ac,Th","John McTiernan","t250","Die Hard 1"],
-      ["John Wick",2014,101,7.4,755,"Ac,Cr,Th","Chad Stahelski","","John Wick 1"],
-      ["John Wick: Chapter 2",2017,122,7.4,525,"Ac,Cr,Th","Chad Stahelski","","John Wick 2"],
-      ["John Wick: Chapter 3 - Parabellum",2019,130,7.4,435,"Ac,Cr,Th","Chad Stahelski","","John Wick 3"],
-      ["John Wick: Chapter 4",2023,169,7.7,355,"Ac,Cr,Th","Chad Stahelski","","John Wick 4"],
-      ["Mission: Impossible",1996,110,7.2,485,"Ac,Ad,Th","Brian De Palma","","Mission Impossible 1"],
-      ["Mission: Impossible - Fallout",2018,147,7.7,385,"Ac,Ad,Th","Christopher McQuarrie","","Mission Impossible Fallout"],
-      ["Casino Royale",2006,144,8.0,705,"Ac,Ad,Th","Martin Campbell","",""],
-      ["Skyfall",2012,143,7.8,740,"Ac,Th","Sam Mendes","",""],
-      ["The Bourne Identity",2002,119,7.9,585,"Ac,My,Th","Doug Liman","",""],
-      ["The Bourne Ultimatum",2007,115,8.0,660,"Ac,My,Th","Paul Greengrass","",""],
-      ["The Fast and the Furious",2001,106,6.8,425,"Ac,Cr,Th","Rob Cohen","","Fast and Furious 1"],
-      ["Fast Five",2011,130,7.3,415,"Ac,Cr,Th","Justin Lin","hei","Fast and Furious 5"],
-      ["The Hunger Games",2012,142,7.2,1025,"Ac,Ad,SF","Gary Ross","","Hunger Games 1"],
-      ["The Hunger Games: Catching Fire",2013,146,7.5,725,"Ac,Ad,SF","Francis Lawrence","","Catching Fire|Hunger Games 2"],
-      ["Twilight",2008,122,5.3,495,"Dr,Fn,Ro","Catherine Hardwicke","","Twilight 1"],
-      ["The Chronicles of Narnia: The Lion, the Witch and the Wardrobe",2005,143,6.9,435,"Ad,Fa,Fn","Andrew Adamson","dis","Narnia|Narnia 1"],
+      // A24, Horror & Thrillers
+      ['Hereditary', 2018, 127, 7.3, 395, 'Dr,Ho,My', 'Ari Aster', 'a24', ''],
+      ['Midsommar', 2019, 148, 7.1, 430, 'Dr,Ho,My', 'Ari Aster', 'a24', ''],
+      ['The Lighthouse', 2019, 109, 7.4, 260, 'Dr,Fn,Ho', 'Robert Eggers', 'a24', ''],
+      ['The Witch', 2015, 92, 7.0, 315, 'Dr,Fn,Ho', 'Robert Eggers', 'a24', 'The VVitch'],
+      ['Uncut Gems', 2019, 135, 7.4, 330, 'Cr,Dr,Th', 'Josh Safdie', 'a24', ''],
+      ['Lady Bird', 2017, 94, 7.4, 340, 'Co,Dr', 'Greta Gerwig', 'a24', ''],
+      ['Past Lives', 2023, 106, 7.8, 155, 'Dr,Ro', 'Celine Song', 'a24', ''],
+      ['Aftersun', 2022, 102, 7.7, 130, 'Dr', 'Charlotte Wells', 'a24', ''],
+      ['The Florida Project', 2017, 111, 7.6, 140, 'Dr', 'Sean Baker', 'a24', ''],
+      ['Good Time', 2017, 102, 7.3, 150, 'Cr,Dr,Th', 'Josh Safdie', 'a24,hei', ''],
+      ['Talk to Me', 2022, 95, 7.1, 145, 'Ho,Th', 'Danny Philippou', 'a24', ''],
+      ['Get Out', 2017, 104, 7.8, 725, 'Ho,My,Th', 'Jordan Peele', '', ''],
+      ['Nope', 2022, 130, 6.8, 285, 'Ho,My,Sc', 'Jordan Peele', '', ''],
+      ['Us', 2019, 116, 6.8, 360, 'Ho,My,Th', 'Jordan Peele', '', ''],
+      ['Scream', 1996, 111, 7.4, 410, 'Ho,My', 'Wes Craven', '', ''],
+      ['Halloween', 1978, 91, 7.7, 315, 'Ho,Th', 'John Carpenter', '', ''],
+      ['The Exorcist', 1973, 122, 8.1, 465, 'Ho', 'William Friedkin', '', ''],
+      ['Shaun of the Dead', 2004, 99, 7.9, 605, 'Co,Ho', 'Edgar Wright', '', ''],
+      ['Hot Fuzz', 2007, 121, 7.8, 540, 'Ac,Co,My', 'Edgar Wright', '', ''],
+      ['Baby Driver', 2017, 113, 7.5, 625, 'Ac,Cr,Dr,Mu', 'Edgar Wright', 'hei', ''],
+      ['Zombieland', 2009, 88, 7.5, 635, 'Ac,Co,Ho', 'Ruben Fleischer', '', ''],
+      ['What We Do in the Shadows', 2014, 86, 7.6, 200, 'Co,Ho', 'Taika Waititi', '', ''],
+      ['Cure', 1997, 111, 7.5, 42, 'Cr,Ho,My,Th', 'Kiyoshi Kurosawa', 'int', 'Kyua'],
+      ['Hausu', 1977, 88, 7.3, 45, 'Co,Fn,Ho', 'Nobuhiko Ôbayashi', 'int', 'House'],
+      ['Possession', 1981, 124, 7.3, 58, 'Dr,Ho', 'Andrzej Zulawski', 'int', ''],
+      ['Zodiac', 2007, 157, 7.7, 615, 'Cr,Dr,My,Th', 'David Fincher', '', ''],
+      ['Gone Girl', 2014, 149, 8.1, 1090, 'Dr,My,Th', 'David Fincher', '', ''],
+      ['Knives Out', 2019, 130, 7.9, 795, 'Co,Cr,Dr,My', 'Rian Johnson', '', ''],
+      ['Memento', 2000, 113, 8.4, 1345, 'My,Th', 'Christopher Nolan', '', ''],
+      ['Shutter Island', 2010, 138, 8.2, 1495, 'Dr,My,Th', 'Martin Scorsese', '', ''],
 
-      // --- SCI-FI, HORROR & THRILLER ---
-      ["Alien",1979,117,8.5,975,"Ho,SF","Ridley Scott","t250,spc","Alien 1"],
-      ["Aliens",1986,137,8.4,785,"Ac,Ad,SF","James Cameron","t250,spc","Alien 2"],
-      ["The Thing",1982,109,8.2,478,"Ho,My,SF","John Carpenter","t250",""],
-      ["Halloween",1978,91,7.7,315,"Ho,Th","John Carpenter","",""],
-      ["Jaws",1975,124,8.1,675,"Ad,My,Th","Steven Spielberg","t250",""],
-      ["E.T. the Extra-Terrestrial",1982,115,7.9,445,"Ad,Fa,SF","Steven Spielberg","","ET"],
-      ["Close Encounters of the Third Kind",1977,138,7.6,220,"Dr,SF","Steven Spielberg","",""],
-      ["Ex Machina",2014,108,7.7,605,"Dr,SF,Th","Alex Garland","a24",""],
-      ["Annihilation",2018,115,6.8,370,"Ad,Dr,Ho,SF","Alex Garland","",""],
-      ["Civil War",2024,109,7.0,195,"Ac,Ad,Th","Alex Garland","a24",""],
-      ["Her",2013,126,8.0,685,"Dr,Ro,SF","Spike Jonze","",""],
-      ["Children of Men",2006,109,7.9,535,"Ac,Dr,SF","Alfonso Cuaron","",""],
-      ["Gravity",2013,91,7.7,870,"Dr,SF,Th","Alfonso Cuaron","spc",""],
-      ["Roma",2018,135,7.7,172,"Dr","Alfonso Cuaron","int",""],
-      ["District 9",2009,112,7.9,725,"Ac,SF,Th","Neill Blomkamp","",""],
-      ["Moon",2009,97,7.8,385,"Dr,My,SF","Duncan Jones","spc",""],
-      ["Edge of Tomorrow",2014,113,7.9,750,"Ac,Ad,SF","Doug Liman","tim","Live Die Repeat"],
-      ["Donnie Darko",2001,113,8.0,860,"Dr,My,SF","Richard Kelly","tim",""],
-      ["Primer",2004,77,6.8,118,"Dr,SF,Th","Shane Carruth","tim",""],
-      ["Coherence",2013,89,7.2,150,"Dr,My,SF,Th","James Ward Byrkit","",""],
-      ["Starship Troopers",1997,129,7.3,325,"Ac,Ad,SF","Paul Verhoeven","spc",""],
-      ["RoboCop",1987,102,7.6,290,"Ac,Cr,SF","Paul Verhoeven","",""],
-      ["Total Recall",1990,113,7.5,360,"Ac,Ad,SF","Paul Verhoeven","spc",""],
-      ["The Fifth Element",1997,126,7.6,515,"Ac,Ad,SF","Luc Besson","spc",""],
-      ["Contact",1997,150,7.5,295,"Dr,My,SF","Robert Zemeckis","spc",""],
-      ["Apollo 13",1995,140,7.7,325,"Ad,Dr,Hi","Ron Howard","spc",""],
-      ["First Man",2018,141,7.3,205,"Bi,Dr,Hi","Damien Chazelle","spc",""],
-      ["Solaris",1972,167,8.0,104,"Dr,My,SF","Andrei Tarkovsky","spc,int",""],
-      ["Stalker",1979,162,8.1,148,"Dr,SF","Andrei Tarkovsky","t250,int",""],
-      ["The Exorcist",1973,122,8.1,465,"Ho","William Friedkin","t250",""],
-      ["Rosemary's Baby",1968,137,8.0,242,"Dr,Ho","Roman Polanski","",""],
-      ["Get Out",2017,104,7.8,720,"Ho,My,Th","Jordan Peele","",""],
-      ["Us",2019,116,6.8,350,"Ho,My,Th","Jordan Peele","",""],
-      ["Nope",2022,130,6.8,285,"Ho,My,SF","Jordan Peele","",""],
-      ["Hereditary",2018,127,7.3,405,"Dr,Ho,My","Ari Aster","a24",""],
-      ["Midsommar",2019,148,7.1,415,"Dr,Ho,My","Ari Aster","a24",""],
-      ["The Witch",2015,92,7.0,305,"Dr,Fn,Ho","Robert Eggers","a24","The VVitch"],
-      ["The Lighthouse",2019,109,7.4,265,"Dr,Fn,Ho","Robert Eggers","a24",""],
-      ["Nosferatu",2024,132,7.4,130,"Fn,Ho,My","Robert Eggers","",""],
-      ["Nosferatu",1922,94,7.9,108,"Fn,Ho","F.W. Murnau","int",""],
-      ["The Cabinet of Dr. Caligari",1920,76,8.0,72,"Ho,My,Th","Robert Wiene","int",""],
-      ["A Quiet Place",2018,90,7.5,605,"Dr,Ho,SF","John Krasinski","",""],
-      ["The Conjuring",2013,112,7.5,570,"Ho,My,Th","James Wan","",""],
-      ["Saw",2004,103,7.6,475,"Ho,My,Th","James Wan","",""],
-      ["Scream",1996,111,7.4,395,"Ho,My","Wes Craven","",""],
-      ["A Nightmare on Elm Street",1984,91,7.4,270,"Ho","Wes Craven","",""],
-      ["It",2017,135,7.3,625,"Ho","Andy Muschietti","",""],
-      ["The Sixth Sense",1999,107,8.2,1070,"Dr,My,Th","M. Night Shyamalan","t250",""],
-      ["Split",2016,117,7.3,560,"Ho,Th","M. Night Shyamalan","",""],
-      ["It Follows",2014,100,6.8,275,"Ho,My,Th","David Robert Mitchell","",""],
-      ["The Babadook",2014,94,6.8,250,"Dr,Ho,My","Jennifer Kent","",""],
-      ["Talk to Me",2022,95,7.1,155,"Ho,Th","Danny Philippou","a24",""],
-      ["Longlegs",2024,101,6.7,155,"Cr,Ho,Th","Osgood Perkins","",""],
-      ["The Substance",2024,141,7.3,195,"Dr,Ho,SF","Coralie Fargeat","",""],
-      ["Smile",2022,115,6.5,190,"Ho,My,Th","Parker Finn","",""],
-      ["28 Days Later",2002,113,7.5,460,"Dr,Ho,SF","Danny Boyle","",""],
-      ["Train to Busan",2016,118,7.6,265,"Ac,Ho,Th","Yeon Sang-ho","int",""],
-      ["Let the Right One In",2008,114,7.9,230,"Dr,Fn,Ho","Tomas Alfredson","int","Lat den ratte komma in"],
-      ["The Others",2001,101,7.6,395,"Ho,My,Th","Alejandro Amenabar","",""],
-      ["Sinister",2012,110,6.8,285,"Ho,My,Th","Scott Derrickson","",""],
-      ["Nightcrawler",2014,117,7.8,590,"Cr,Dr,Th","Dan Gilroy","",""],
-      ["Drive",2011,100,7.8,715,"Ac,Dr","Nicolas Winding Refn","",""],
-      ["Uncut Gems",2019,135,7.4,325,"Cr,Dr,Th","Benny Safdie","a24",""],
-      ["Good Time",2017,102,7.3,155,"Cr,Dr,Th","Benny Safdie","a24",""],
-      ["Everything Everywhere All at Once",2022,139,7.8,555,"Ac,Ad,Co,SF","Daniel Kwan","bp,a24","EEAAO"],
-      ["Past Lives",2023,105,7.8,145,"Dr,Ro","Celine Song","a24",""],
-      ["Aftersun",2022,102,7.6,125,"Dr","Charlotte Wells","a24",""],
-      ["Room",2015,118,8.1,460,"Dr,Th","Lenny Abrahamson","a24,t250",""],
-      ["Minari",2020,115,7.4,105,"Dr","Lee Isaac Chung","a24",""],
-      ["The Iron Claw",2023,132,7.6,115,"Bi,Dr,Sp","Sean Durkin","a24",""],
-      ["Marcel the Shell with Shoes On",2021,90,7.7,42,"An,Co,Dr,Fa","Dean Fleischer Camp","a24",""],
-      ["Eighth Grade",2018,93,7.4,86,"Co,Dr","Bo Burnham","a24",""],
-      ["Spring Breakers",2012,94,5.3,152,"Cr,Dr","Harmony Korine","a24",""],
-      ["Swiss Army Man",2016,97,7.0,145,"Co,Dr,Fn","Daniel Kwan","a24",""],
+      // Musicals & Music
+      ['La La Land', 2016, 128, 8.0, 695, 'Co,Dr,Mu,Ml,Ro', 'Damien Chazelle', '', ''],
+      ['High School Musical', 2006, 98, 5.6, 95, 'Co,Dr,Fa,Ml,Ro', 'Kenny Ortega', 'dis', 'HSM|HSM 1'],
+      ['High School Musical 2', 2007, 104, 5.2, 66, 'Co,Dr,Fa,Ml,Ro', 'Kenny Ortega', 'dis', 'HSM 2'],
+      ['High School Musical 3: Senior Year', 2008, 112, 4.9, 70, 'Co,Dr,Fa,Ml,Ro', 'Kenny Ortega', 'dis', 'HSM 3|High School Musical 3'],
+      ['The Greatest Showman', 2017, 105, 7.5, 325, 'Bi,Dr,Ml', 'Michael Gracey', '', ''],
+      ['Singin\' in the Rain', 1952, 103, 8.3, 265, 'Co,Ml,Ro', 'Stanley Donen', '', 'Singin in the Rain'],
+      ['The Sound of Music', 1965, 172, 8.1, 268, 'Bi,Dr,Fa,Ml,Ro', 'Robert Wise', 'bp', ''],
+      ['Grease', 1978, 110, 7.2, 310, 'Co,Ml,Ro', 'Randal Kleiser', '', ''],
+      ['Mamma Mia!', 2008, 108, 6.5, 285, 'Co,Ml,Ro', 'Phyllida Lloyd', '', 'Mamma Mia'],
+      ['Pitch Perfect', 2012, 112, 7.1, 325, 'Co,Mu,Ro', 'Jason Moore', '', ''],
+      ['Wicked', 2024, 160, 7.8, 115, 'Fn,Ml,Ro', 'Jon M. Chu', '', ''],
+      ['Hamilton', 2020, 160, 8.3, 120, 'Bi,Dr,Hi,Ml', 'Thomas Kail', 'dis', ''],
+      ['Dirty Dancing', 1987, 100, 7.1, 260, 'Dr,Mu,Ro', 'Emile Ardolino', '', ''],
+      ['Hedwig and the Angry Inch', 2001, 95, 7.7, 36, 'Co,Dr,Mu,Ml', 'John Cameron Mitchell', '', ''],
+      ['8 Mile', 2002, 110, 7.2, 330, 'Dr,Mu', 'Curtis Hanson', '', 'Eight Mile'],
 
-      // --- PIXAR, DREAMWORKS, STUDIO GHIBLI & ANIME ---
-      ["Toy Story",1995,81,8.3,1090,"Ad,An,Co,Fa","John Lasseter","t250,pix,dis","Toy Story 1"],
-      ["Toy Story 2",1999,92,7.9,630,"Ad,An,Co,Fa","John Lasseter","pix,dis",""],
-      ["Toy Story 3",2010,103,8.3,905,"Ad,An,Co,Fa","Lee Unkrich","t250,pix,dis",""],
-      ["Toy Story 4",2019,100,7.7,290,"Ad,An,Co,Fa","Josh Cooley","pix,dis",""],
-      ["Finding Nemo",2003,100,8.2,1135,"Ad,An,Co,Fa","Andrew Stanton","t250,pix,dis",""],
-      ["Finding Dory",2016,97,7.2,310,"Ad,An,Co,Fa","Andrew Stanton","pix,dis",""],
-      ["WALL-E",2008,98,8.4,1225,"Ad,An,Fa,SF","Andrew Stanton","t250,pix,dis,spc","Wall E|Walle"],
-      ["The Incredibles",2004,115,8.0,830,"Ac,Ad,An,Fa","Brad Bird","t250,pix,dis,sh","Incredibles 1"],
-      ["Incredibles 2",2018,118,7.5,345,"Ac,Ad,An,Fa","Brad Bird","pix,dis,sh",""],
-      ["Ratatouille",2007,111,8.1,845,"Ad,An,Co,Fa","Brad Bird","t250,pix,dis",""],
-      ["The Iron Giant",1999,86,8.1,232,"Ac,Ad,An,SF","Brad Bird","t250",""],
-      ["Up",2009,96,8.3,1150,"Ad,An,Co,Fa","Pete Docter","t250,pix,dis",""],
-      ["Monsters, Inc.",2001,92,8.1,995,"Ad,An,Co,Fa","Pete Docter","t250,pix,dis","Monsters Inc"],
-      ["Inside Out",2015,95,8.1,825,"Ad,An,Co,Fa","Pete Docter","t250,pix,dis","Inside Out 1"],
-      ["Inside Out 2",2024,96,7.6,175,"Ad,An,Co,Fa","Kelsey Mann","pix,dis",""],
-      ["Cars",2006,117,7.2,485,"Ad,An,Co,Fa,Sp","John Lasseter","pix,dis","Cars 1"],
-      ["Brave",2012,93,7.1,450,"Ac,Ad,An,Fa","Mark Andrews","pix,dis",""],
-      ["Luca",2021,95,7.4,200,"Ad,An,Co,Fa","Enrico Casarosa","pix,dis",""],
-      ["Turning Red",2022,100,7.0,162,"Ad,An,Co,Fa","Domee Shi","pix,dis",""],
-      ["Elemental",2023,101,7.0,145,"Ad,An,Co,Fa,Ro","Peter Sohn","pix,dis",""],
-      ["Zootopia",2016,108,8.0,565,"Ad,An,Co,Cr,Fa","Byron Howard","dis","Zootropolis"],
-      ["Big Hero 6",2014,102,7.8,515,"Ac,Ad,An,Fa","Don Hall","dis,sh",""],
-      ["Wreck-It Ralph",2012,101,7.7,465,"Ad,An,Co,Fa","Rich Moore","dis",""],
-      ["Lilo & Stitch",2002,85,7.3,215,"Ad,An,Co,Fa,SF","Dean DeBlois","dis","Lilo and Stitch"],
-      ["The Emperor's New Groove",2000,78,7.4,230,"Ad,An,Co,Fa","Mark Dindal","dis",""],
-      ["Shrek",2001,90,7.9,750,"Ad,An,Co,Fa,Fn","Andrew Adamson","","Shrek 1"],
-      ["Shrek 2",2004,93,7.3,525,"Ad,An,Co,Fa,Fn","Andrew Adamson","",""],
-      ["Shrek the Third",2007,93,6.1,340,"Ad,An,Co,Fa,Fn","Chris Miller","","Shrek 3"],
-      ["Shrek Forever After",2010,93,6.3,230,"Ad,An,Co,Fa,Fn","Mike Mitchell","","Shrek 4"],
-      ["Puss in Boots: The Last Wish",2022,102,7.8,195,"Ad,An,Co,Fa,Fn","Joel Crawford","","Puss in Boots 2"],
-      ["How to Train Your Dragon",2010,98,8.1,825,"Ac,Ad,An,Fa,Fn","Dean DeBlois","t250",""],
-      ["Kung Fu Panda",2008,92,7.6,550,"Ac,Ad,An,Co,Fa","Mark Osborne","","Kung Fu Panda 1"],
-      ["Madagascar",2005,86,6.9,450,"Ad,An,Co,Fa","Eric Darnell","",""],
-      ["Megamind",2010,95,7.3,310,"Ac,An,Co,Fa,SF","Tom McGrath","sh",""],
-      ["The Wild Robot",2024,102,8.2,115,"An,Fa,SF","Chris Sanders","",""],
-      ["Despicable Me",2010,95,7.6,590,"Ad,An,Co,Fa","Pierre Coffin","","Despicable Me 1"],
-      ["The Lego Movie",2014,100,7.7,395,"Ac,Ad,An,Co,Fa","Phil Lord","",""],
-      ["Coraline",2009,100,7.8,275,"An,Dr,Fa,Fn,Ho","Henry Selick","",""],
-      ["Klaus",2019,96,8.2,198,"Ad,An,Co,Fa","Sergio Pablos","t250",""],
-      ["The Mitchells vs. the Machines",2021,114,7.6,135,"Ad,An,Co,Fa,SF","Mike Rianda","",""],
-      ["Paddington",2014,95,7.3,125,"Ad,Co,Fa","Paul King","","Paddington 1"],
-      ["Paddington 2",2017,103,7.8,98,"Ad,Co,Fa","Paul King","",""],
-      ["Spirited Away",2001,125,8.6,870,"Ad,An,Fa,Fn","Hayao Miyazaki","t250,ghi,ani,int","Sen to Chihiro no Kamikakushi"],
-      ["Princess Mononoke",1997,134,8.3,445,"Ac,Ad,An,Fn","Hayao Miyazaki","t250,ghi,ani,int","Mononoke-hime"],
-      ["Howl's Moving Castle",2004,119,8.2,460,"Ad,An,Fa,Fn","Hayao Miyazaki","t250,ghi,ani,int",""],
-      ["My Neighbor Totoro",1988,86,8.1,390,"An,Co,Fa,Fn","Hayao Miyazaki","t250,ghi,ani,int","Totoro"],
-      ["Kiki's Delivery Service",1989,103,7.8,172,"Ad,An,Fa,Fn","Hayao Miyazaki","ghi,ani,int",""],
-      ["Nausicaä of the Valley of the Wind",1984,117,8.0,185,"Ad,An,SF","Hayao Miyazaki","ghi,ani,int","Nausicaa"],
-      ["Castle in the Sky",1986,125,8.0,185,"Ad,An,Fa,Fn","Hayao Miyazaki","ghi,ani,int","Laputa"],
-      ["Porco Rosso",1992,94,7.7,108,"Ad,An,Co,Fn","Hayao Miyazaki","ghi,ani,int",""],
-      ["Ponyo",2008,101,7.6,165,"Ad,An,Fa,Fn","Hayao Miyazaki","ghi,ani,int",""],
-      ["The Wind Rises",2013,126,7.8,102,"An,Bi,Dr","Hayao Miyazaki","ghi,ani,int",""],
-      ["The Boy and the Heron",2023,124,7.4,95,"Ad,An,Dr,Fn","Hayao Miyazaki","ghi,ani,int",""],
-      ["Grave of the Fireflies",1988,89,8.5,328,"An,Dr,Wa","Isao Takahata","t250,ghi,ani,int","Hotaru no haka"],
-      ["The Tale of the Princess Kaguya",2013,137,8.0,55,"Ad,An,Dr,Fn","Isao Takahata","ghi,ani,int",""],
-      ["Whisper of the Heart",1995,111,7.8,76,"An,Dr,Fa,Ro","Yoshifumi Kondo","ghi,ani,int",""],
-      ["Your Name.",2016,106,8.4,335,"An,Dr,Fn,Ro","Makoto Shinkai","t250,ani,int,tim","Your Name|Kimi no Na wa"],
-      ["Weathering with You",2019,112,7.5,62,"An,Dr,Fn,Ro","Makoto Shinkai","ani,int",""],
-      ["Suzume",2022,122,7.6,55,"Ac,Ad,An,Fn","Makoto Shinkai","ani,int",""],
-      ["Akira",1988,124,8.0,210,"Ac,An,Dr,SF","Katsuhiro Otomo","ani,int",""],
-      ["Ghost in the Shell",1995,83,7.9,160,"Ac,An,Cr,SF","Mamoru Oshii","ani,int",""],
-      ["Perfect Blue",1997,81,8.0,102,"An,Cr,Dr,My,Th","Satoshi Kon","ani,int",""],
-      ["Paprika",2006,90,7.7,98,"An,Dr,Fn,My,SF","Satoshi Kon","ani,int",""],
-      ["Tokyo Godfathers",2003,92,7.8,48,"Ad,An,Co,Dr","Satoshi Kon","ani,int",""],
-      ["A Silent Voice",2016,130,8.1,108,"An,Dr","Naoko Yamada","ani,int","Koe no Katachi"],
-      ["Wolf Children",2012,117,8.1,52,"An,Dr,Fa,Fn","Mamoru Hosoda","ani,int",""],
-      ["The Girl Who Leapt Through Time",2006,98,7.7,72,"Ad,An,Co,Dr,SF","Mamoru Hosoda","ani,int,tim",""],
-      ["Persepolis",2007,96,8.0,100,"An,Bi,Dr","Marjane Satrapi","int",""],
-      ["Flow",2024,85,7.9,32,"Ad,An,Fa,Fn","Gints Zilbalodis","int",""],
+      // Pixar, Disney, Ghibli & Animation
+      ['Toy Story', 1995, 81, 8.3, 1090, 'Ad,An,Co,Fa,Fn', 'John Lasseter', 'pix,dis', ''],
+      ['Toy Story 2', 1999, 92, 7.9, 635, 'Ad,An,Co,Fa,Fn', 'John Lasseter', 'pix,dis', ''],
+      ['Toy Story 3', 2010, 103, 8.3, 910, 'Ad,An,Co,Fa,Fn', 'Lee Unkrich', 'pix,dis', ''],
+      ['Finding Nemo', 2003, 100, 8.2, 1135, 'Ad,An,Co,Fa', 'Andrew Stanton', 'pix,dis', ''],
+      ['The Incredibles', 2004, 115, 8.0, 830, 'Ac,Ad,An,Fa', 'Brad Bird', 'pix,dis,sh', ''],
+      ['WALL-E', 2008, 98, 8.4, 1230, 'Ad,An,Fa,Sc', 'Andrew Stanton', 'pix,dis,spc', 'Wall E|WallE'],
+      ['Up', 2009, 96, 8.3, 1150, 'Ad,An,Co,Dr,Fa', 'Pete Docter', 'pix,dis', ''],
+      ['Ratatouille', 2007, 111, 8.1, 850, 'Ad,An,Co,Fa', 'Brad Bird', 'pix,dis', ''],
+      ['Inside Out', 2015, 95, 8.1, 835, 'Ad,An,Co,Dr,Fa', 'Pete Docter', 'pix,dis', ''],
+      ['Coco', 2017, 105, 8.4, 620, 'Ad,An,Co,Dr,Fa,Mu', 'Lee Unkrich', 'pix,dis', ''],
+      ['Monsters, Inc.', 2001, 92, 8.1, 1000, 'Ad,An,Co,Fa,Fn', 'Pete Docter', 'pix,dis', 'Monsters Inc'],
+      ['The Lion King', 1994, 88, 8.5, 1170, 'Ad,An,Dr,Fa,Ml', 'Roger Allers', 'dis', ''],
+      ['Beauty and the Beast', 1991, 84, 8.0, 490, 'An,Fa,Fn,Ml,Ro', 'Gary Trousdale', 'dis', ''],
+      ['Mulan', 1998, 88, 7.7, 325, 'Ad,An,Fa,Ml,Wa', 'Tony Bancroft', 'dis', ''],
+      ['Frozen', 2013, 102, 7.4, 675, 'Ad,An,Co,Fa,Fn,Ml', 'Chris Buck', 'dis', ''],
+      ['Spirited Away', 2001, 125, 8.6, 875, 'Ad,An,Fa,Fn', 'Hayao Miyazaki', 'ghi,ani,int', 'Sen to Chihiro'],
+      ['Princess Mononoke', 1997, 134, 8.3, 445, 'Ac,Ad,An,Fn', 'Hayao Miyazaki', 'ghi,ani,int', 'Mononoke Hime'],
+      ['My Neighbor Totoro', 1988, 86, 8.1, 395, 'An,Co,Fa,Fn', 'Hayao Miyazaki', 'ghi,ani,int', 'Totoro'],
+      ['Howl\'s Moving Castle', 2004, 119, 8.2, 465, 'Ad,An,Fa,Fn', 'Hayao Miyazaki', 'ghi,ani,int', 'Howls Moving Castle'],
+      ['Grave of the Fireflies', 1988, 89, 8.5, 330, 'An,Dr,Wa', 'Isao Takahata', 'ghi,ani,int', 'Hotaru no haka'],
+      ['Your Name.', 2016, 106, 8.4, 340, 'An,Dr,Fn,Ro', 'Makoto Shinkai', 'ani,int', 'Your Name|Kimi no Na wa'],
+      ['Akira', 1988, 124, 8.0, 212, 'Ac,An,Dr,Sc', 'Katsuhiro Ôtomo', 'ani,int', ''],
+      ['Perfect Blue', 1997, 81, 8.0, 98, 'An,Cr,Dr,My,Th', 'Satoshi Kon', 'ani,int', ''],
+      ['Redline', 2009, 102, 7.5, 29, 'Ac,An,Sc,Sp', 'Takeshi Koike', 'ani,int', ''],
+      ['Spider-Man: Into the Spider-Verse', 2018, 117, 8.4, 700, 'Ac,Ad,An,Fn,Sc', 'Bob Persichetti', 'sh', 'Into the Spider-Verse'],
+      ['Spider-Man: Across the Spider-Verse', 2023, 140, 8.6, 415, 'Ac,Ad,An,Fn,Sc', 'Joaquim Dos Santos', 'sh', 'Across the Spider-Verse'],
+      ['Shrek', 2001, 90, 7.9, 755, 'Ad,An,Co,Fa,Fn', 'Andrew Adamson', '', ''],
+      ['How to Train Your Dragon', 2010, 98, 8.1, 825, 'Ac,Ad,An,Fa,Fn', 'Dean DeBlois', '', ''],
+      ['Fantastic Mr. Fox', 2009, 87, 7.9, 278, 'Ad,An,Co,Cr,Dr,Fa', 'Wes Anderson', '', ''],
+      ['Song of the Sea', 2014, 93, 8.0, 65, 'Ad,An,Dr,Fa,Fn', 'Tomm Moore', '', ''],
+      ['Wolfwalkers', 2020, 103, 8.0, 44, 'Ad,An,Fa,Fn', 'Tomm Moore', '', ''],
+      ['Fantastic Planet', 1973, 72, 7.7, 42, 'An,Sc', 'René Laloux', 'int', 'La Planete Sauvage'],
 
-      // --- INTERNATIONAL WORLD CINEMA GEMS ---
-      ["Seven Samurai",1954,207,8.6,375,"Ac,Dr","Akira Kurosawa","t250,int","Shichinin no samurai"],
-      ["Rashomon",1950,88,8.2,185,"Cr,Dr,My","Akira Kurosawa","t250,int",""],
-      ["Ikiru",1952,143,8.3,90,"Dr","Akira Kurosawa","t250,int",""],
-      ["Ran",1985,162,8.2,138,"Ac,Dr,Wa","Akira Kurosawa","t250,int",""],
-      ["High and Low",1963,143,8.4,56,"Cr,Dr,My,Th","Akira Kurosawa","t250,int",""],
-      ["Yojimbo",1961,110,8.2,135,"Ac,Dr,Th","Akira Kurosawa","t250,int",""],
-      ["Harakiri",1962,133,8.6,72,"Ac,Dr,My","Masaki Kobayashi","t250,int","Seppuku"],
-      ["Tokyo Story",1953,136,8.1,72,"Dr","Yasujiro Ozu","int",""],
-      ["Drive My Car",2021,179,7.5,72,"Dr","Ryusuke Hamaguchi","int",""],
-      ["Shoplifters",2018,121,7.9,88,"Cr,Dr","Hirokazu Kore-eda","int",""],
-      ["Godzilla Minus One",2023,124,7.7,155,"Ac,Ad,Dr,SF","Takashi Yamazaki","int",""],
-      ["Oldboy",2003,120,8.3,650,"Ac,Dr,My,Th","Park Chan-wook","t250,int",""],
-      ["The Handmaiden",2016,145,8.1,180,"Dr,Ro,Th","Park Chan-wook","t250,int","Ah-ga-ssi"],
-      ["Decision to Leave",2022,139,7.3,58,"Cr,Dr,My,Ro","Park Chan-wook","int",""],
-      ["Memories of Murder",2003,131,8.1,228,"Cr,Dr,My,Th","Bong Joon Ho","t250,int","Salinui chueok"],
-      ["Burning",2018,148,7.5,88,"Dr,My,Th","Lee Chang-dong","int",""],
-      ["In the Mood for Love",2000,98,8.1,172,"Dr,Ro","Wong Kar-wai","t250,int","Fa yeung nin wah"],
-      ["Chungking Express",1994,102,8.0,98,"Co,Cr,Dr,Ro","Wong Kar-wai","int",""],
-      ["Amélie",2001,122,8.3,805,"Co,Ro","Jean-Pierre Jeunet","t250,int","Amelie|Le Fabuleux Destin d'Amelie Poulain"],
-      ["La Haine",1995,98,8.1,205,"Cr,Dr","Mathieu Kassovitz","t250,int",""],
-      ["Portrait of a Lady on Fire",2019,122,8.1,115,"Dr,Ro","Celine Sciamma","int","Portrait de la jeune fille en feu"],
-      ["Anatomy of a Fall",2023,151,7.7,155,"Cr,Dr,Th","Justine Triet","int","Anatomie d'une chute"],
-      ["The 400 Blows",1959,99,8.1,132,"Cr,Dr","Francois Truffaut","t250,int","Les Quatre Cents Coups"],
-      ["Breathless",1960,90,7.7,90,"Cr,Dr","Jean-Luc Godard","int","A bout de souffle"],
-      ["The Lives of Others",2006,137,8.4,418,"Dr,My,Th","Florian Henckel von Donnersmarck","t250,int","Das Leben der Anderen"],
-      ["Downfall",2004,156,8.2,380,"Bi,Dr,Hi,Wa","Oliver Hirschbiegel","t250,int","Der Untergang"],
-      ["Das Boot",1981,149,8.4,270,"Dr,Wa","Wolfgang Petersen","t250,int",""],
-      ["Run Lola Run",1998,81,7.6,208,"Ac,Cr,Th","Tom Tykwer","int,tim","Lola rennt"],
-      ["All Quiet on the Western Front",2022,148,7.8,265,"Ac,Dr,Wa","Edward Berger","int","Im Westen nichts Neues"],
-      ["The Zone of Interest",2023,105,7.4,108,"Dr,Hi,Wa","Jonathan Glazer","int",""],
-      ["Another Round",2020,117,7.7,195,"Co,Dr","Thomas Vinterberg","int","Druk"],
-      ["The Hunt",2012,115,8.3,372,"Dr","Thomas Vinterberg","t250,int","Jagten"],
-      ["The Worst Person in the World",2021,128,7.7,108,"Co,Dr,Ro","Joachim Trier","int","Verdens verste menneske"],
-      ["The Seventh Seal",1957,96,8.1,202,"Dr,Fn","Ingmar Bergman","t250,int","Det sjunde inseglet"],
-      ["Persona",1966,83,8.1,135,"Dr,Th","Ingmar Bergman","t250,int",""],
-      ["Wild Strawberries",1957,91,8.1,118,"Dr,Ro","Ingmar Bergman","t250,int",""],
-      ["Pan's Labyrinth",2006,118,8.2,715,"Dr,Fn,Wa","Guillermo del Toro","t250,int","El laberinto del fauno"],
-      ["The Shape of Water",2017,123,7.3,455,"Dr,Fn,Ro","Guillermo del Toro","bp",""],
-      ["The Secret in Their Eyes",2009,129,8.2,228,"Dr,My,Ro,Th","Juan Jose Campanella","t250,int","El secreto de sus ojos"],
-      ["Wild Tales",2014,122,8.1,222,"Co,Dr,Th","Damian Szifron","t250,int","Relatos salvajes"],
-      ["Amores Perros",2000,154,8.1,258,"Dr,Th","Alejandro G. Inarritu","t250,int",""],
-      ["Y Tu Mamá También",2001,106,7.7,138,"Dr","Alfonso Cuaron","int","Y Tu Mama Tambien"],
-      ["8½",1963,138,8.0,128,"Dr","Federico Fellini","int","8 1/2|Otto e mezzo"],
-      ["La Dolce Vita",1960,174,8.0,79,"Co,Dr","Federico Fellini","int",""],
-      ["Bicycle Thieves",1948,89,8.3,178,"Dr","Vittorio De Sica","t250,int","Ladri di biciclette"],
-      ["A Separation",2011,123,8.3,262,"Dr","Asghar Farhadi","t250,int","Jodaeiye Nader az Simin"],
-      ["Capernaum",2018,126,8.4,108,"Dr","Nadine Labaki","t250,int",""],
-      ["3 Idiots",2009,170,8.4,445,"Co,Dr","Rajkumar Hirani","t250,int","Three Idiots"],
-      ["Dangal",2016,161,8.3,218,"Ac,Bi,Dr,Sp","Nitesh Tiwari","t250,int",""],
-      ["Come and See",1985,142,8.4,104,"Dr,Th,Wa","Elem Klimov","t250,int","Idi i smotri"],
-      ["Three Colors: Blue",1993,94,7.9,110,"Dr,Mu,My","Krzysztof Kieslowski","int","Trois couleurs: Bleu"],
-      ["Three Colors: Red",1994,99,8.1,112,"Dr,My,Ro","Krzysztof Kieslowski","int","Trois couleurs: Rouge"],
-      ["The Raid",2011,101,7.6,225,"Ac,Cr,Th","Gareth Evans","int","The Raid: Redemption"],
-      ["Ip Man",2008,106,8.0,238,"Ac,Bi,Dr","Wilson Yip","int",""],
-      ["Zwartboek",2006,145,7.7,80,"Dr,Th,Wa","Paul Verhoeven","int","Black Book"],
-      ["Spoorloos",1988,107,7.7,45,"My,Th","George Sluizer","int","The Vanishing"],
-      ["Soldaat van Oranje",1977,153,7.7,14,"Dr,Th,Wa","Paul Verhoeven","int","Soldier of Orange"],
+      // Superheroes, Heists, Action, Westerns, Sports, War & World Cinema
+      ['Avengers: Endgame', 2019, 181, 8.4, 1305, 'Ac,Ad,Dr,Sc', 'Anthony Russo', 'sh,tim,spc', 'Endgame'],
+      ['Iron Man', 2008, 126, 7.9, 1150, 'Ac,Ad,Sc', 'Jon Favreau', 'sh', ''],
+      ['The Batman', 2022, 176, 7.8, 835, 'Ac,Cr,Dr,My', 'Matt Reeves', 'sh', ''],
+      ['Logan', 2017, 137, 8.1, 860, 'Ac,Dr,Sc', 'James Mangold', 'sh', ''],
+      ['Ocean\'s Eleven', 2001, 116, 7.7, 635, 'Cr,Th', 'Steven Soderbergh', 'hei', 'Oceans Eleven|Oceans 11'],
+      ['Heat', 1995, 170, 8.3, 740, 'Ac,Cr,Dr', 'Michael Mann', 'hei', ''],
+      ['Reservoir Dogs', 1992, 99, 8.3, 1110, 'Cr,Th', 'Quentin Tarantino', 'hei', ''],
+      ['Dog Day Afternoon', 1975, 125, 8.0, 280, 'Bi,Cr,Dr,Th', 'Sidney Lumet', 'hei', ''],
+      ['Inside Man', 2006, 129, 7.6, 445, 'Cr,Dr,My,Th', 'Spike Lee', 'hei', ''],
+      ['Rififi', 1955, 118, 8.1, 41, 'Cr,Dr,No,Th', 'Jules Dassin', 'hei,int', ''],
+      ['Mad Max: Fury Road', 2015, 120, 8.1, 1135, 'Ac,Ad,Sc', 'George Miller', '', 'Fury Road'],
+      ['Die Hard', 1988, 132, 8.2, 965, 'Ac,Th', 'John McTiernan', '', ''],
+      ['John Wick', 2014, 101, 7.4, 760, 'Ac,Cr,Th', 'Chad Stahelski', '', ''],
+      ['The Good, the Bad and the Ugly', 1966, 178, 8.8, 830, 'Ad,We', 'Sergio Leone', 'int', ''],
+      ['Unforgiven', 1992, 130, 8.2, 445, 'Dr,We', 'Clint Eastwood', 'bp', ''],
+      ['Django Unchained', 2012, 165, 8.5, 1740, 'Dr,We', 'Quentin Tarantino', '', ''],
+      ['True Grit', 2010, 110, 7.6, 365, 'Dr,We', 'Joel Coen', '', ''],
+      ['Meek\'s Cutoff', 2010, 104, 6.5, 22, 'Dr,We', 'Kelly Reichardt', '', 'Meeks Cutoff'],
+      ['Rocky', 1976, 120, 8.1, 645, 'Dr,Sp', 'John G. Avildsen', 'bp', ''],
+      ['Raging Bull', 1980, 129, 8.1, 390, 'Bi,Dr,Sp', 'Martin Scorsese', '', ''],
+      ['Moneyball', 2011, 133, 7.6, 475, 'Bi,Dr,Sp', 'Bennett Miller', '', ''],
+      ['Ford v Ferrari', 2019, 152, 8.1, 495, 'Ac,Bi,Dr,Sp', 'James Mangold', '', 'Le Mans 66'],
+      ['Rush', 2013, 123, 8.1, 525, 'Ac,Bi,Dr,Sp', 'Ron Howard', '', ''],
+      ['Challengers', 2024, 131, 7.1, 145, 'Co,Dr,Ro,Sp', 'Luca Guadagnino', '', ''],
+      ['1917', 2019, 119, 8.2, 700, 'Ac,Dr,Wa', 'Sam Mendes', '', ''],
+      ['Apocalypse Now', 1979, 147, 8.4, 725, 'Dr,My,Wa', 'Francis Ford Coppola', '', ''],
+      ['Inglourious Basterds', 2009, 153, 8.4, 1630, 'Ad,Dr,Wa', 'Quentin Tarantino', '', ''],
+      ['Come and See', 1985, 142, 8.4, 105, 'Dr,Th,Wa', 'Elem Klimov', 'int', 'Idi i smotri'],
+      ['Army of Shadows', 1969, 145, 8.1, 29, 'Dr,Wa', 'Jean-Pierre Melville', 'int', ''],
+      ['The Grand Budapest Hotel', 2014, 99, 8.1, 905, 'Ad,Co,Cr', 'Wes Anderson', '', ''],
+      ['Fargo', 1996, 98, 8.1, 740, 'Cr,Th', 'Joel Coen', '', ''],
+      ['The Big Lebowski', 1998, 117, 8.1, 875, 'Co,Cr', 'Joel Coen', '', ''],
+      ['Superbad', 2007, 113, 7.6, 650, 'Co', 'Greg Mottola', '', ''],
+      ['Mean Girls', 2004, 97, 7.1, 440, 'Co', 'Mark Waters', '', ''],
+      ['Barbie', 2023, 114, 6.8, 560, 'Ad,Co,Fn', 'Greta Gerwig', '', ''],
+      ['Lost in Translation', 2003, 102, 7.7, 495, 'Co,Dr', 'Sofia Coppola', '', ''],
+      ['Portrait of a Lady on Fire', 2019, 122, 8.1, 115, 'Dr,Ro', 'Céline Sciamma', 'int', ''],
+      ['Petite Maman', 2021, 72, 7.4, 24, 'Dr,Fn', 'Céline Sciamma', 'int', ''],
+      ['Pan\'s Labyrinth', 2006, 118, 8.2, 715, 'Dr,Fn,Wa', 'Guillermo del Toro', 'int', 'Pans Labyrinth'],
+      ['Edward Scissorhands', 1990, 105, 7.9, 535, 'Dr,Fn,Ro', 'Tim Burton', '', ''],
+      ['Beetlejuice', 1988, 92, 7.5, 360, 'Co,Fn', 'Tim Burton', '', ''],
+      ['Seven Samurai', 1954, 207, 8.6, 375, 'Ac,Dr', 'Akira Kurosawa', 'int', 'Shichinin no samurai'],
+      ['Oldboy', 2003, 120, 8.3, 655, 'Ac,Dr,My,Th', 'Park Chan-wook', 'int', ''],
+      ['Memories of Murder', 2003, 131, 8.1, 230, 'Cr,Dr,My,Th', 'Bong Joon Ho', 'int', ''],
+      ['Amélie', 2001, 122, 8.3, 805, 'Co,Ro', 'Jean-Pierre Jeunet', 'int', 'Amelie'],
+      ['City of God', 2002, 130, 8.6, 815, 'Cr,Dr', 'Fernando Meirelles', 'int', 'Cidade de Deus'],
+      ['Tampopo', 1985, 114, 7.9, 25, 'Co', 'Jûzô Itami', 'int', ''],
+      ['Le Samouraï', 1967, 105, 8.0, 58, 'Cr,Dr,My,Th', 'Jean-Pierre Melville', 'int', 'Le Samourai'],
+      ['The Quiet Girl', 2022, 95, 7.7, 21, 'Dr', 'Colm Bairéad', 'int', 'An Cailin Ciuin'],
+      ['Withnail & I', 1987, 107, 7.6, 48, 'Co,Dr', 'Bruce Robinson', '', 'Withnail and I'],
+      ['Four Lions', 2010, 97, 7.3, 76, 'Co,Cr,Dr', 'Chris Morris', '', ''],
+      ['Free Solo', 2018, 100, 8.1, 70, 'Do,Ad,Sp', 'Elizabeth Chai Vasarhelyi', '', ''],
+      ['Jiro Dreams of Sushi', 2011, 81, 7.8, 43, 'Do', 'David Gelb', '', ''],
+      ['Grizzly Man', 2005, 103, 7.8, 63, 'Do,Bi', 'Werner Herzog', '', ''],
+      ['The Act of Killing', 2012, 117, 8.2, 41, 'Do,Bi,Cr,Hi', 'Joshua Oppenheimer', 'int', ''],
+      ['Blackfish', 2013, 83, 8.1, 66, 'Do,Dr', 'Gabriela Cowperthwaite', '', ''],
+      ['Won\'t You Be My Neighbor?', 2018, 95, 8.3, 38, 'Do,Bi', 'Morgan Neville', '', ''],
+      ['Paris Is Burning', 1990, 78, 8.2, 23, 'Do', 'Jennie Livingston', '', ''],
+      ['My Octopus Teacher', 2020, 85, 8.1, 65, 'Do', 'Pippa Ehrlich', '', ''],
+      ['Twilight', 2008, 122, 5.3, 495, 'Dr,Fn,Ro', 'Catherine Hardwicke', '', ''],
+      ['The Room', 2003, 99, 3.6, 100, 'Dr', 'Tommy Wiseau', '', ''],
+      ['Cats', 2019, 110, 2.8, 56, 'Co,Dr,Fa,Fn,Ml', 'Tom Hooper', '', ''],
+      ['Morbius', 2022, 104, 5.1, 155, 'Ac,Ad,Ho,Sc', 'Daniel Espinosa', 'sh', ''],
+      ['Sharknado', 2013, 86, 3.3, 55, 'Ac,Ad,Co,Ho,Sc', 'Anthony C. Ferrante', '', ''],
+      ['Batman & Robin', 1997, 125, 3.8, 270, 'Ac,Sc', 'Joel Schumacher', 'sh', 'Batman and Robin'],
+      ['Catwoman', 2004, 104, 3.4, 127, 'Ac,Cr,Fn', 'Pitof', 'sh', ''],
+      ['Fifty Shades of Grey', 2015, 125, 4.2, 340, 'Dr,Ro,Th', 'Sam Taylor-Johnson', '', '']
+    ];
 
-      // --- NICHE & CULT SCI-FI, HORROR & THRILLER (LOW-TO-MID IMDb REVIEWS) ---
-      ["Gattaca",1997,106,7.7,325,"Dr,SF,Th","Andrew Niccol","",""],
-      ["Dark City",1998,100,7.6,205,"Fn,My,SF","Alex Proyas","",""],
-      ["Sunshine",2007,107,7.2,265,"SF,Th","Danny Boyle","spc",""],
-      ["Predestination",2014,97,7.4,320,"Ac,Dr,SF","Michael Spierig","tim",""],
-      ["Upgrade",2018,100,7.5,220,"Ac,SF,Th","Leigh Whannell","",""],
-      ["Timecrimes",2007,92,7.1,68,"Ho,My,SF","Nacho Vigalondo","int,tim","Los cronocrimenes"],
-      ["Aniara",2018,106,6.3,22,"Dr,SF","Pella Kagerman","spc,int",""],
-      ["Prospect",2018,100,6.3,26,"Dr,SF,Th","Christopher Caldwell","spc",""],
-      ["Under the Skin",2013,108,6.3,165,"Dr,Ho,My,SF","Jonathan Glazer","a24",""],
-      ["After Yang",2021,96,6.7,32,"Dr,SF","Kogonada","a24",""],
-      ["Possessor",2020,103,6.5,48,"Ho,My,SF","Brandon Cronenberg","",""],
-      ["A Scanner Darkly",2006,100,7.0,118,"An,Cr,Dr,SF","Richard Linklater","",""],
-      ["Silent Running",1972,89,6.6,31,"Ad,Dr,SF","Douglas Trumbull","spc",""],
-      ["Soylent Green",1973,97,7.0,72,"Cr,My,SF","Richard Fleischer","",""],
-      ["Invasion of the Body Snatchers",1978,115,7.4,68,"Ho,SF","Philip Kaufman","",""],
-      ["They Live",1988,94,7.2,145,"Ac,Ho,SF","John Carpenter","",""],
-      ["Videodrome",1983,87,7.2,108,"Ho,SF,Th","David Cronenberg","",""],
-      ["The Fly",1986,96,7.6,205,"Dr,Ho,SF","David Cronenberg","",""],
-      ["eXistenZ",1999,97,6.8,108,"Ho,My,SF","David Cronenberg","",""],
-      ["Cure",1997,111,7.5,38,"Cr,Ho,My","Kiyoshi Kurosawa","int","Kyua"],
-      ["Audition",1999,115,7.1,88,"Dr,Ho,My","Takashi Miike","int","Odishon"],
-      ["Hausu",1977,88,7.3,36,"Co,Ho","Nobuhiko Obayashi","int","House"],
-      ["Possession",1981,124,7.3,58,"Dr,Ho","Andrzej Zulawski","int",""],
-      ["Suspiria",1977,98,7.3,102,"Ho","Dario Argento","int",""],
-      ["Eyes Without a Face",1960,90,7.6,36,"Dr,Ho","Georges Franju","int","Les Yeux sans visage"],
-      ["The Wicker Man",1973,88,7.5,95,"Ho,My,Th","Robin Hardy","",""],
-      ["Don't Look Now",1973,110,7.1,64,"Dr,Ho,Th","Nicolas Roeg","",""],
-      ["Lake Mungo",2008,87,6.3,32,"Dr,Ho,My","Joel Anderson","",""],
-      ["The Wailing",2016,156,7.4,86,"Dr,Ho,My","Na Hong-jin","int","Goksung"],
-      ["I Saw the Devil",2010,144,7.8,150,"Ac,Cr,Th","Kim Jee-woon","int",""],
-      ["Rec",2007,78,7.4,195,"Ho,My,Th","Jaume Balaguero","int","[REC]"],
-      ["The Orphanage",2007,105,7.4,162,"Dr,Ho,My","J.A. Bayona","int","El orfanato"],
-      ["Raw",2016,99,7.0,88,"Dr,Ho","Julia Ducournau","int","Grave"],
-      ["Titane",2021,108,6.5,64,"Dr,Ho,SF","Julia Ducournau","int",""],
-      ["Saint Maud",2019,84,6.7,54,"Dr,Ho,My","Rose Glass","a24",""],
-      ["Bone Tomahawk",2015,132,7.1,122,"Dr,Ho,We","S. Craig Zahler","",""],
-      ["Barbarian",2022,102,7.0,192,"Ho,My,Th","Zach Cregger","",""],
-      ["Pearl",2022,103,7.0,104,"Dr,Ho,Th","Ti West","a24",""],
-      ["X",2022,105,6.5,158,"Ho,My,Th","Ti West","a24",""],
-      ["The Menu",2022,107,7.2,375,"Co,Ho,Th","Mark Mylod","",""],
-      ["Ready or Not",2019,95,6.9,185,"Ac,Co,Ho","Matt Bettinelli-Olpin","",""],
-      ["The Cabin in the Woods",2011,95,7.0,455,"Ho,My,Th","Drew Goddard","",""],
-      ["Tigers Are Not Afraid",2017,83,7.0,14,"Dr,Fn,Ho","Issa Lopez","int","Vuelven"],
-      ["The Innocents",2021,117,7.0,28,"Dr,Ho,My","Eskil Vogt","int","De uskyldige"],
-      ["When Evil Lurks",2023,99,7.0,42,"Ho","Demian Rugna","int","Cuando acecha la maldad"],
-      ["Oddity",2024,98,6.7,34,"Ho,Th","Damian Mc Carthy","",""],
+    // =========================================================================
+    // 3. DIVERSE, SHARP IMDb QUIZ PROMPTS (88 VARIED CATEGORIES)
+    // =========================================================================
+    const COLOR_REGEX = /\b(red|blue|green|black|white|yellow|pink|purple|gold|golden|silver|orange|grey|gray|crimson|violet|indigo)\b/i;
+    const FAMILY_REGEX = /\b(mother|father|mom|dad|son|daughter|brother|sister|wife|husband|baby|boy|girl|family|bride|groom)\b/i;
+    const TIME_WORD_REGEX = /\b(night|day|midnight|morning|evening|summer|winter|spring|autumn|fall|year|time|tomorrow|yesterday|hour|minute|forever)\b/i;
+    const PLACE_WORD_REGEX = /\b(city|house|room|street|road|island|ocean|sea|mountain|river|forest|world|earth|moon|sun|star|sky|home|hotel|bridge)\b/i;
+    const ALLITERATION_REGEX = /\b([a-z])[a-z']+\s+\1[a-z']+/i;
 
-      // --- NICHE & CULT COMEDY, MUSICALS & ROMANCE ---
-      ["Withnail & I",1987,107,7.6,48,"Co,Dr","Bruce Robinson","","Withnail and I"],
-      ["Four Lions",2010,97,7.3,82,"Co,Cr,Dr","Chris Morris","",""],
-      ["The Death of Stalin",2017,107,7.3,128,"Co,Dr,Hi","Armando Iannucci","",""],
-      ["In the Loop",2009,106,7.4,58,"Co","Armando Iannucci","",""],
-      ["Clue",1985,94,7.3,108,"Co,Cr,My","Jonathan Lynn","",""],
-      ["Office Space",1999,89,7.6,285,"Co","Mike Judge","",""],
-      ["Idiocracy",2006,84,6.5,198,"Ad,Co,SF","Mike Judge","",""],
-      ["Tampopo",1985,114,7.9,26,"Co","Juzo Itami","int",""],
-      ["Best in Show",2000,90,7.5,64,"Co","Christopher Guest","",""],
-      ["Waiting for Guffman",1996,84,7.4,28,"Co","Christopher Guest","",""],
-      ["Hot Rod",2007,88,6.7,92,"Co","Akiva Schaffer","",""],
-      ["Popstar: Never Stop Never Stopping",2016,87,6.7,68,"Co,Mu","Akiva Schaffer","","Popstar"],
-      ["Napoleon Dynamite",2004,96,7.0,235,"Co","Jared Hess","",""],
-      ["Submarine",2010,97,7.3,94,"Co,Dr,Ro","Richard Ayoade","",""],
-      ["The Double",2013,93,6.5,58,"Co,Dr,Th","Richard Ayoade","",""],
-      ["Chef",2014,114,7.3,225,"Ad,Co,Dr","Jon Favreau","",""],
-      ["The Station Agent",2003,89,7.6,72,"Co,Dr","Tom McCarthy","",""],
-      ["Lars and the Real Girl",2007,106,7.3,162,"Co,Dr,Ro","Craig Gillespie","",""],
-      ["Safety Not Guaranteed",2012,86,6.9,138,"Co,Dr,Ro","Colin Trevorrow","tim",""],
-      ["Me and Earl and the Dying Girl",2015,105,7.7,145,"Co,Dr","Alfonso Gomez-Rejon","",""],
-      ["Booksmart",2019,102,7.1,132,"Co","Olivia Wilde","",""],
-      ["Bottoms",2023,91,6.7,58,"Co","Emma Seligman","",""],
-      ["Shiva Baby",2020,77,7.1,42,"Co,Dr","Emma Seligman","",""],
-      ["Rye Lane",2023,82,7.2,24,"Co,Dr,Ro","Raine Allen-Miller","",""],
-      ["Theater Camp",2023,92,6.9,21,"Co,Mu","Molly Gordon","",""],
-      ["Hedwig and the Angry Inch",2001,95,7.7,36,"Co,Dr,Mu,Ms","John Cameron Mitchell","",""],
-      ["Phantom of the Paradise",1974,92,7.4,22,"Co,Dr,Fn,Ho,Mu,Ms","Brian De Palma","",""],
-      ["The Commitments",1991,118,7.6,38,"Co,Dr,Mu","Alan Parker","",""],
-      ["Control",2007,122,7.6,68,"Bi,Dr,Mu","Anton Corbijn","",""],
-      ["Frank",2014,95,6.9,84,"Co,Dr,Mu","Lenny Abrahamson","",""],
-      ["Annette",2021,141,6.3,28,"Dr,Ms,Mu,Ro","Leos Carax","",""],
-      ["Cyrano",2021,123,6.4,24,"Dr,Ms,Ro","Joe Wright","",""],
-      ["Newsies",1992,121,6.9,26,"Dr,Fa,Hi,Ms","Kenny Ortega","dis",""],
-      ["Repo! The Genetic Opera",2008,98,6.5,38,"Ho,Ms,SF","Darren Lynn Bousman","",""],
-      ["The Last Five Years",2014,94,5.9,16,"Co,Dr,Ms,Mu,Ro","Richard LaGravenese","",""],
-      ["Labyrinth",1986,101,7.3,152,"Ad,Fa,Fn,Ms","Jim Henson","",""],
-      ["Brief Encounter",1945,86,8.0,45,"Dr,Ro","David Lean","",""],
-      ["Blue Valentine",2010,112,7.3,212,"Dr,Ro","Derek Cianfrance","",""],
-      ["Weekend",2011,97,7.6,34,"Dr,Ro","Andrew Haigh","",""],
-      ["All of Us Strangers",2023,105,7.6,68,"Dr,Fn,Ro","Andrew Haigh","",""],
-      ["Columbus",2017,104,7.2,28,"Dr","Kogonada","",""],
-      ["Short Term 12",2013,96,7.9,98,"Dr","Destin Daniel Cretton","",""],
-      ["The Farewell",2019,100,7.5,72,"Co,Dr","Lulu Wang","a24",""],
-      ["C'mon C'mon",2021,109,7.4,34,"Dr","Mike Mills","a24",""],
-      ["Leave No Trace",2018,109,7.1,58,"Dr","Debra Granik","",""],
-      ["The Quiet Girl",2022,95,7.7,22,"Dr","Colm Bairead","int","An Cailin Ciuin"],
-      ["Close",2022,104,7.8,34,"Dr","Lukas Dhont","int",""],
-      ["Petite Maman",2021,72,7.4,24,"Dr,Fn","Celine Sciamma","int",""],
-      ["Oslo, August 31st",2011,95,7.6,28,"Dr","Joachim Trier","int","Oslo, 31. august"],
-      ["A Ghost Story",2017,92,6.8,84,"Dr,Fn,Ro","David Lowery","a24",""],
-      ["The Fall",2006,117,7.8,132,"Ad,Dr,Fn","Tarsem Singh","",""],
+    const PROMPTS = [
+      // --- GENRE + ERA INTERSECTIONS ---
+      { id: 'scifi_pre2000', cat: 'genre_era', title: 'Name a Sci-Fi movie released before 2000', sub: 'Classic 20th-century sci-fi from the 1920s through 1999.', test: m => m.g.includes('Sci-Fi') && m.y && m.y < 2000 },
+      { id: 'scifi_2000s', cat: 'genre_era', title: 'Name a Sci-Fi movie from 2000 or later', sub: '21st-century sci-fi, AI, space, or dystopian films.', test: m => m.g.includes('Sci-Fi') && m.y && m.y >= 2000 },
+      { id: 'horror_pre2000', cat: 'genre_era', title: 'Name a Horror movie released before 2000', sub: 'Classic slashers, gothic dread, or 20th-century horror.', test: m => m.g.includes('Horror') && m.y && m.y < 2000 },
+      { id: 'horror_2000s', cat: 'genre_era', title: 'Name a Horror movie from 2000 or later', sub: 'Modern horror, elevated dread, or 21st-century scares.', test: m => m.g.includes('Horror') && m.y && m.y >= 2000 },
+      { id: 'comedy_80s90s', cat: 'genre_era', title: 'Name a Comedy from the 1980s or 1990s', sub: 'Any Comedy film released between 1980 and 1999.', test: m => m.g.includes('Comedy') && m.y >= 1980 && m.y <= 1999 },
+      { id: 'comedy_2000s', cat: 'genre_era', title: 'Name a Comedy from the 2000s (2000–2009)', sub: 'Comedies, satires, or rom-coms from 2000 to 2009.', test: m => m.g.includes('Comedy') && m.y >= 2000 && m.y <= 2009 },
+      { id: 'comedy_2010plus', cat: 'genre_era', title: 'Name a Comedy from 2010 or later', sub: 'Modern comedies, dramedies, or dark comedies (2010+).', test: m => m.g.includes('Comedy') && m.y >= 2010 },
+      { id: 'crime_pre2000', cat: 'genre_era', title: 'Name a Crime movie released before 2000', sub: 'Mob epics, classic noir, or 20th-century crime thrillers.', test: m => m.g.includes('Crime') && m.y && m.y < 2000 },
+      { id: 'crime_2000plus', cat: 'genre_era', title: 'Name a Crime movie from 2000 or later', sub: 'Modern detective stories, neo-noir, or heist thrillers.', test: m => m.g.includes('Crime') && m.y && m.y >= 2000 },
+      { id: 'romance_pre2000', cat: 'genre_era', title: 'Name a Romance movie released before 2000', sub: 'Classic love stories and 20th-century rom-coms.', test: m => m.g.includes('Romance') && m.y && m.y < 2000 },
+      { id: 'romance_2000plus', cat: 'genre_era', title: 'Name a Romance movie from 2000 or later', sub: '21st-century love stories, rom-coms, or romantic dramas.', test: m => m.g.includes('Romance') && m.y && m.y >= 2000 },
+      { id: 'drama_2020s', cat: 'genre_era', title: 'Name a Drama released in the 2020s', sub: 'Any Drama film from 2020 to today.', test: m => m.g.includes('Drama') && m.y >= 2020 },
+      { id: 'action_80s90s', cat: 'genre_era', title: 'Name an Action movie from the 1980s or 1990s', sub: 'Retro blockbusters, martial arts, or 80s/90s action classics.', test: m => m.g.includes('Action') && m.y >= 1980 && m.y <= 1999 },
+      { id: 'action_2010plus', cat: 'genre_era', title: 'Name an Action movie from 2010 or later', sub: 'High-octane blockbusters, martial arts, or modern action.', test: m => m.g.includes('Action') && m.y >= 2010 },
+      { id: 'thriller_90s', cat: 'genre_era', title: 'Name a Thriller from the 1990s', sub: 'Suspense, psychological thrillers, or neo-noir from 1990–1999.', test: m => m.g.includes('Thriller') && m.y >= 1990 && m.y <= 1999 },
+      { id: 'adventure_pre2000', cat: 'genre_era', title: 'Name an Adventure movie released before 2000', sub: 'Quests, treasure hunts, or epic journeys before the year 2000.', test: m => m.g.includes('Adventure') && m.y && m.y < 2000 },
 
-      // --- NICHE WESTERNS, SPORTS, CRIME, NOIR & WAR ---
-      ["High Plains Drifter",1973,105,7.4,54,"Dr,My,We","Clint Eastwood","",""],
-      ["The Outlaw Josey Wales",1976,135,7.8,82,"We","Clint Eastwood","",""],
-      ["Tombstone",1993,130,7.8,172,"Ac,Bi,Dr,We","George P. Cosmatos","",""],
-      ["3:10 to Yuma",2007,122,7.7,335,"Ac,Cr,Dr,We","James Mangold","",""],
-      ["True Grit",2010,110,7.6,360,"Dr,We","Joel Coen","",""],
-      ["Hell or High Water",2016,102,7.6,255,"Cr,Dr,Th,We","David Mackenzie","hei",""],
-      ["Dead Man",1995,121,7.5,102,"Ad,Dr,Fn,We","Jim Jarmusch","",""],
-      ["McCabe & Mrs. Miller",1971,120,7.6,28,"Dr,We","Robert Altman","",""],
-      ["Meek's Cutoff",2010,104,6.5,18,"Dr,We","Kelly Reichardt","",""],
-      ["Slow West",2015,84,6.9,54,"Ac,Dr,Th,We","John Maclean","a24",""],
-      ["The Ox-Bow Incident",1943,75,8.0,24,"Dr,We","William A. Wellman","",""],
-      ["Stagecoach",1939,96,7.8,54,"Ad,Dr,We","John Ford","",""],
-      ["The Searchers",1956,119,7.8,98,"Ad,Dr,We","John Ford","",""],
-      ["Rio Bravo",1959,141,8.0,68,"Dr,We","Howard Hawks","",""],
-      ["The Wild Bunch",1969,145,7.9,92,"Ac,Ad,We","Sam Peckinpah","",""],
-      ["Hoosiers",1986,114,7.4,52,"Dr,Sp","David Anspaugh","",""],
-      ["Rudy",1993,114,7.5,72,"Bi,Dr,Sp","David Anspaugh","",""],
-      ["Miracle",2004,135,7.5,64,"Bi,Dr,Hi,Sp","Gavin O'Connor","dis",""],
-      ["Warrior",2011,140,8.1,505,"Ac,Dr,Sp","Gavin O'Connor","t250",""],
-      ["The Wrestler",2008,109,7.9,325,"Dr,Sp","Darren Aronofsky","",""],
-      ["Foxcatcher",2014,134,7.0,152,"Bi,Dr,Sp","Bennett Miller","",""],
-      ["I, Tonya",2017,119,7.5,245,"Bi,Co,Dr,Sp","Craig Gillespie","",""],
-      ["Remember the Titans",2000,113,7.8,235,"Bi,Dr,Sp","Boaz Yakin","dis",""],
-      ["Coach Carter",2005,136,7.3,165,"Bi,Dr,Sp","Thomas Carter","",""],
-      ["Cool Runnings",1993,98,7.0,118,"Ad,Co,Fa,Sp","Jon Turteltaub","dis",""],
-      ["Goon",2011,92,6.8,105,"Co,Sp","Michael Dowse","",""],
-      ["Kingpin",1996,114,6.9,84,"Co,Sp","Peter Farrelly","",""],
-      ["Senna",2010,106,8.5,79,"Bi,Do,Sp","Asif Kapadia","",""],
-      ["Borg vs McEnroe",2017,107,6.9,36,"Bi,Dr,Sp","Janus Metz","",""],
-      ["Rififi",1955,118,8.1,39,"Cr,Dr,No,Th","Jules Dassin","int,hei","Du rififi chez les hommes"],
-      ["Le Samouraï",1967,105,8.0,58,"Cr,Dr,My,Th","Jean-Pierre Melville","int","Le Samourai"],
-      ["Army of Shadows",1969,145,8.1,26,"Dr,Wa","Jean-Pierre Melville","int","L'Armee des ombres"],
-      ["Thief",1981,123,7.4,36,"Ac,Cr,Dr,Th","Michael Mann","hei",""],
-      ["Sexy Beast",2000,89,7.3,68,"Cr,Dr,Th","Jonathan Glazer","hei",""],
-      ["A Prophet",2009,155,7.8,105,"Cr,Dr","Jacques Audiard","int","Un prophete"],
-      ["Victoria",2015,138,7.6,64,"Cr,Dr,Ro,Th","Sebastian Schipper","int,hei",""],
-      ["The Third Man",1949,104,8.1,185,"No,My,Th","Carol Reed","t250",""],
-      ["The Maltese Falcon",1941,100,8.0,168,"Cr,No,My","John Huston","",""],
-      ["The Night of the Hunter",1955,92,8.0,98,"Cr,Dr,No,Th","Charles Laughton","",""],
-      ["Sweet Smell of Success",1957,96,8.0,36,"Dr,No","Alexander Mackendrick","",""],
-      ["Touch of Evil",1958,95,8.0,112,"Cr,Dr,No,Th","Orson Welles","",""],
-      ["Laura",1944,88,7.9,49,"Dr,No,My","Otto Preminger","",""],
-      ["Blood Simple",1984,99,7.5,105,"Cr,Dr,Th","Joel Coen","",""],
-      ["A Simple Plan",1998,121,7.5,72,"Cr,Dr,Th","Sam Raimi","",""],
-      ["Layer Cake",2004,105,7.3,185,"Ac,Cr,Dr,Th","Matthew Vaughn","",""],
-      ["Snatch",2000,102,8.2,925,"Co,Cr","Guy Ritchie","t250,hei",""],
-      ["Lock, Stock and Two Smoking Barrels",1998,107,8.1,625,"Ac,Co,Cr","Guy Ritchie","t250,hei","Lock Stock"],
-      ["The Thin Red Line",1998,170,7.6,198,"Dr,Hi,Wa","Terrence Malick","",""],
-      ["Letters from Iwo Jima",2006,141,7.8,168,"Ac,Ad,Dr,Wa","Clint Eastwood","int",""],
-      ["Master and Commander: The Far Side of the World",2003,138,7.5,235,"Ac,Ad,Dr,Wa","Peter Weir","","Master and Commander"],
-      ["The Battle of Algiers",1966,121,8.1,68,"Dr,Wa","Gillo Pontecorvo","t250,int","La battaglia di Algeri"],
-      ["Joyeux Noël",2005,116,7.7,34,"Dr,Hi,Mu,Wa","Christian Carion","int","Joyeux Noel"],
-      ["Waltz with Bashir",2008,90,8.0,64,"An,Bi,Dr,Wa","Ari Folman","int",""],
-      ["Son of Saul",2015,107,7.4,54,"Dr,Wa","Laszlo Nemes","int","Saul fia"],
-      ["Land of Mine",2015,100,7.8,44,"Dr,Hi,Wa","Martin Zandvliet","int","Under sandet"],
-      ["Fury",2014,134,7.6,555,"Ac,Dr,Wa","David Ayer","",""],
-      ["Three Kings",1999,114,7.1,182,"Ac,Ad,Co,Wa","David O. Russell","hei",""],
+      // --- CROSS-GENRE MASHUPS ---
+      { id: 'romcom', cat: 'cross_genre', title: 'Name a Romantic Comedy (Romance + Comedy)', sub: 'Listed as both Romance and Comedy on IMDb.', test: m => m.g.includes('Romance') && m.g.includes('Comedy') },
+      { id: 'action_comedy', cat: 'cross_genre', title: 'Name an Action-Comedy', sub: 'Listed as both Action and Comedy on IMDb.', test: m => m.g.includes('Action') && m.g.includes('Comedy') },
+      { id: 'scifi_horror', cat: 'cross_genre', title: 'Name a Sci-Fi Horror movie', sub: 'Listed as both Sci-Fi and Horror on IMDb.', test: m => m.g.includes('Sci-Fi') && m.g.includes('Horror') },
+      { id: 'horror_comedy', cat: 'cross_genre', title: 'Name a Horror-Comedy', sub: 'Scares and laughs — listed as both Horror and Comedy.', test: m => m.g.includes('Horror') && m.g.includes('Comedy') },
+      { id: 'crime_comedy', cat: 'cross_genre', title: 'Name a Crime-Comedy', sub: 'Capers, crooked schemes, and dark laughs (Crime + Comedy).', test: m => m.g.includes('Crime') && m.g.includes('Comedy') },
+      { id: 'mystery_thriller', cat: 'cross_genre', title: 'Name a Mystery Thriller', sub: 'Twisty whodunits listed as both Mystery and Thriller.', test: m => m.g.includes('Mystery') && m.g.includes('Thriller') },
+      { id: 'historical_drama', cat: 'cross_genre', title: 'Name a Historical Drama (History + Drama)', sub: 'Period pieces and true historical epics.', test: m => m.g.includes('History') && m.g.includes('Drama') },
+      { id: 'family_adventure', cat: 'cross_genre', title: 'Name a Family Adventure movie', sub: 'All-ages journeys listed as both Family and Adventure.', test: m => m.g.includes('Family') && m.g.includes('Adventure') },
+      { id: 'anim_scifi_fantasy', cat: 'cross_genre', title: 'Name an Animated Sci-Fi or Fantasy film', sub: 'Animation combined with Sci-Fi or Fantasy worlds.', test: m => m.g.includes('Animation') && (m.g.includes('Sci-Fi') || m.g.includes('Fantasy')) },
+      { id: 'action_scifi', cat: 'cross_genre', title: 'Name an Action Sci-Fi movie', sub: 'Listed as both Action and Sci-Fi on IMDb.', test: m => m.g.includes('Action') && m.g.includes('Sci-Fi') },
 
-      // --- NICHE & INDIE ANIMATION ---
-      ["Song of the Sea",2014,93,8.0,64,"Ad,An,Dr,Fa,Fn","Tomm Moore","",""],
-      ["Wolfwalkers",2020,103,8.0,42,"Ad,An,Fa,Fn","Tomm Moore","",""],
-      ["The Secret of Kells",2009,75,7.5,38,"Ad,An,Fa,Fn","Tomm Moore","",""],
-      ["Mary and Max",2009,92,8.1,192,"An,Co,Dr","Adam Elliot","t250",""],
-      ["The Triplets of Belleville",2003,80,7.7,58,"An,Co,Dr","Sylvain Chomet","int","Les Triplettes de Belleville"],
-      ["Fantastic Planet",1973,72,7.7,38,"An,SF","Rene Laloux","int,spc","La Planete sauvage"],
-      ["Redline",2009,102,7.5,26,"Ac,An,SF,Sp","Takeshi Koike","ani,int",""],
-      ["Mind Game",2004,103,7.7,16,"Ad,An,Co,Fn","Masaaki Yuasa","ani,int",""],
-      ["The Breadwinner",2017,94,7.7,34,"An,Dr,Fa","Nora Twomey","",""],
-      ["Ernest & Celestine",2012,80,7.8,24,"Ad,An,Co,Fa","Stephane Aubier","int","Ernest et Celestine"],
-      ["Waking Life",2001,99,7.7,66,"An,Dr,Fn","Richard Linklater","",""],
-      ["Treasure Planet",2002,95,7.2,135,"Ad,An,Fa,SF","Ron Clements","dis,spc",""],
-      ["Atlantis: The Lost Empire",2001,95,6.9,138,"Ac,Ad,An,Fa","Gary Trousdale","dis",""],
-      ["The Road to El Dorado",2000,89,6.9,112,"Ad,An,Co,Fa","Bibo Bergeron","",""],
-      ["Chicken Run",2000,84,7.1,212,"Ad,An,Co,Fa","Peter Lord","",""],
-      ["Wallace & Gromit: The Curse of the Were-Rabbit",2005,85,7.5,148,"Ad,An,Co,Fa","Steve Box","","Curse of the Were-Rabbit"],
-      ["My Life as a Zucchini",2016,66,7.8,32,"An,Co,Dr,Fa","Claude Barras","int","Ma vie de Courgette"],
-      ["I Lost My Body",2019,81,7.5,42,"An,Dr,Fn","Jeremy Clapin","int","J'ai perdu mon corps"],
-      ["Robot Dreams",2023,102,7.6,28,"An,Dr,Fa","Pablo Berger","int",""],
-      ["Memoir of a Snail",2024,95,7.8,14,"An,Co,Dr","Adam Elliot","",""]
+      // --- DISTINCT GENRE SPOTLIGHTS ---
+      { id: 'musical', cat: 'spotlight', title: 'Name a Musical or Music movie', sub: 'Stage musicals, Disney musicals, rock operas, or music biopics.', test: m => m.g.includes('Musical') || m.g.includes('Music') },
+      { id: 'western', cat: 'spotlight', title: 'Name a Western or Neo-Western', sub: 'Frontier duels, outlaws, spaghetti Westerns, or modern Westerns.', test: m => m.g.includes('Western') },
+      { id: 'sport', cat: 'spotlight', title: 'Name a Sports movie', sub: 'Boxing, racing, basketball, hockey, wrestling, or underdog teams.', test: m => m.g.includes('Sport') },
+      { id: 'war', cat: 'spotlight', title: 'Name a War movie', sub: 'Frontline epics, anti-war dramas, or wartime survival.', test: m => m.g.includes('War') },
+      { id: 'biopic', cat: 'spotlight', title: 'Name a Biography (Biopic) movie', sub: 'True stories centered on real historical or cultural figures.', test: m => m.g.includes('Biography') },
+      { id: 'documentary', cat: 'spotlight', title: 'Name a Documentary film', sub: 'Non-fiction feature documentaries with 1,000+ IMDb reviews.', test: m => m.g.includes('Documentary') },
+      { id: 'noir_mystery', cat: 'spotlight', title: 'Name a Film-Noir or Detective Mystery', sub: 'Classic Film-Noir or twisty Mystery whodunits.', test: m => m.g.includes('Film-Noir') || m.g.includes('Mystery') },
+      { id: 'fantasy_non_anim', cat: 'spotlight', title: 'Name a Live-Action Fantasy movie', sub: 'Fantasy films that are NOT animated (magic, myths, or fairy tales).', test: m => m.g.includes('Fantasy') && !m.g.includes('Animation') },
+
+      // --- ANIMATION SPLIT ---
+      { id: 'pixar', cat: 'animation', title: 'Name a Pixar movie', sub: 'Feature films produced by Pixar Animation Studios.', test: m => m.tags && m.tags.includes('pix') },
+      { id: 'ghibli_anime', cat: 'animation', title: 'Name a Studio Ghibli or Japanese Anime film', sub: 'Miyazaki, Takahata, Shinkai, Kon, Hosoda, or cult anime.', test: m => m.tags && (m.tags.includes('ghi') || m.tags.includes('ani')) },
+      { id: 'anim_indie_other', cat: 'animation', title: 'Name an Animated film NOT from Pixar or Disney', sub: 'DreamWorks, Ghibli, stop-motion, Cartoon Saloon, or indie animation.', test: m => m.g.includes('Animation') && !(m.tags && (m.tags.includes('pix') || m.tags.includes('dis'))) },
+      { id: 'disney', cat: 'animation', title: 'Name a Disney movie', sub: 'Walt Disney Animation, Pixar, Disney Channel, or Disney live-action.', test: m => m.tags && m.tags.includes('dis') },
+
+      // --- ERAS & DECADES ---
+      { id: 'classic_pre1950', cat: 'era', title: 'Name a movie released before 1950', sub: 'Silent cinema, Golden Age Hollywood, or 1940s noir classics.', test: m => m.y && m.y < 1950 },
+      { id: 'classic_pre1965', cat: 'era', title: 'Name a classic movie from before 1965', sub: 'Golden Age Hollywood, silent classics, or early world cinema.', test: m => m.y && m.y < 1965 },
+      { id: 'era_60s', cat: 'era', title: 'Name a movie released in the 1960s', sub: 'French New Wave, spaghetti Westerns, or swinging 60s cinema (1960–1969).', test: m => m.y >= 1960 && m.y <= 1969 },
+      { id: 'era_70s', cat: 'era', title: 'Name a movie released in the 1970s', sub: 'New Hollywood, 70s cult classics, or international gems (1970–1979).', test: m => m.y >= 1970 && m.y <= 1979 },
+      { id: 'era_80s', cat: 'era', title: 'Name a movie released in the 1980s', sub: '80s icons, synth-era cult hits, or international classics (1980–1989).', test: m => m.y >= 1980 && m.y <= 1989 },
+      { id: 'era_90s', cat: 'era', title: 'Name a movie released in the 1990s', sub: '90s indie cinema, blockbusters, or crime classics (1990–1999).', test: m => m.y >= 1990 && m.y <= 1999 },
+      { id: 'era_2000s', cat: 'era', title: 'Name a movie released in the 2000s (2000–2009)', sub: 'Any feature film released from 2000 through 2009.', test: m => m.y >= 2000 && m.y <= 2009 },
+      { id: 'recent_2023plus', cat: 'era', title: 'Name a recent movie from 2023 or later', sub: 'Fresh cinema releases from 2023, 2024, 2025, or 2026.', test: m => m.y && m.y >= 2023 },
+
+      // --- RUNTIME CHALLENGES ---
+      { id: 'short_feature', cat: 'runtime', title: 'Name a feature film under 90 minutes', sub: 'Tight, punchy movies with an IMDb runtime under 90 minutes.', test: m => m.m && m.m > 45 && m.m < 90 },
+      { id: 'short_horror_thriller', cat: 'runtime', title: 'Name a Horror or Thriller under 95 minutes', sub: 'Fast, lean suspense or horror films under 95 minutes.', test: m => m.m && m.m > 45 && m.m < 95 && (m.g.includes('Horror') || m.g.includes('Thriller')) },
+      { id: 'long_drama_150', cat: 'runtime', title: 'Name a Drama or Biopic 150 minutes or longer', sub: 'Sweeping dramas or biopics lasting at least 2.5 hours.', test: m => m.m && m.m >= 150 && (m.g.includes('Drama') || m.g.includes('Biography')) },
+      { id: 'epic_165', cat: 'runtime', title: 'Name an epic movie over 165 minutes', sub: 'True cinema marathons lasting 2 hours 45 minutes or longer.', test: m => m.m && m.m >= 165 },
+
+      // --- CURATED THEMES & WORLD CINEMA ---
+      { id: 'best_pic', cat: 'theme', title: 'Name an Academy Award Best Picture winner', sub: 'Oscar Best Picture winners across cinema history.', test: m => m.tags && m.tags.includes('bp') },
+      { id: 'a24', cat: 'theme', title: 'Name an A24 movie', sub: 'Indie darlings, elevated horror, or Oscar winners from A24.', test: m => m.tags && m.tags.includes('a24') },
+      { id: 'space', cat: 'theme', title: 'Name a movie set in Outer Space', sub: 'Astronauts, starships, alien planets, or space operas.', test: m => m.tags && m.tags.includes('spc') },
+      { id: 'time_travel', cat: 'theme', title: 'Name a Time Travel or Time Loop movie', sub: 'Changing history, repeating the same day, or bending time.', test: m => m.tags && m.tags.includes('tim') },
+      { id: 'heist', cat: 'theme', title: 'Name a Heist or Con-Artist movie', sub: 'Vaults, elaborate stings, or high-stakes robberies.', test: m => m.tags && m.tags.includes('hei') },
+      { id: 'superhero', cat: 'theme', title: 'Name a Superhero movie', sub: 'Marvel, DC, Spider-Verse, or animated superhero films.', test: m => m.tags && m.tags.includes('sh') },
+      { id: 'intl_2000plus', cat: 'world', title: 'Name a non-English movie from 2000 or later', sub: '21st-century world cinema from Korea, Japan, Europe, or Latin America.', test: m => ((m.tags && m.tags.includes('int')) || (m.o && m.o !== m.t)) && m.y >= 2000 },
+      { id: 'intl_pre2000', cat: 'world', title: 'Name a classic non-English movie (before 2000)', sub: 'World cinema classics released before the year 2000.', test: m => ((m.tags && m.tags.includes('int')) || (m.o && m.o !== m.t)) && m.y && m.y < 2000 },
+      { id: 'alt_original_title', cat: 'world', title: 'Name a movie with a different original (non-English) title', sub: 'International films known internationally under a translated English title.', test: m => Boolean(m.o && m.o !== m.t) },
+
+      // --- DIRECTOR SPOTLIGHTS ---
+      { id: 'dir_big4', cat: 'director', title: 'Name a movie directed by Spielberg, Nolan, Scorsese, or Tarantino', sub: 'Any feature film directed by one of these four icons.', test: m => ['Steven Spielberg', 'Christopher Nolan', 'Martin Scorsese', 'Quentin Tarantino'].includes(m.d) },
+      { id: 'dir_classics', cat: 'director', title: 'Name a movie directed by Hitchcock, Kubrick, or Billy Wilder', sub: 'Masterpieces from three legends of classic cinema.', test: m => ['Alfred Hitchcock', 'Stanley Kubrick', 'Billy Wilder'].includes(m.d) },
+      { id: 'dir_modern_thrill', cat: 'director', title: 'Name a movie directed by Denis Villeneuve, David Fincher, or Ridley Scott', sub: 'Sleek sci-fi, gripping thrillers, and historical epics.', test: m => ['Denis Villeneuve', 'David Fincher', 'Ridley Scott'].includes(m.d) },
+      { id: 'dir_stylists', cat: 'director', title: 'Name a movie directed by Wes Anderson, Joel Coen, or Edgar Wright', sub: 'Distinctive visual comedy, crime, and kinetic filmmaking.', test: m => ['Wes Anderson', 'Joel Coen', 'Edgar Wright'].includes(m.d) },
+      { id: 'dir_asian_masters', cat: 'director', title: 'Name a movie directed by Miyazaki, Kurosawa, Bong Joon Ho, or Park Chan-wook', sub: 'Landmarks of Japanese and South Korean cinema.', test: m => ['Hayao Miyazaki', 'Akira Kurosawa', 'Bong Joon Ho', 'Park Chan-wook'].includes(m.d) },
+      { id: 'dir_dark_fantasy', cat: 'director', title: 'Name a movie directed by Tim Burton, Guillermo del Toro, or Jordan Peele', sub: 'Gothic fairy tales, monsters, and modern horror.', test: m => ['Tim Burton', 'Guillermo del Toro', 'Jordan Peele'].includes(m.d) },
+      { id: 'dir_epic_worlds', cat: 'director', title: 'Name a movie directed by James Cameron, Peter Jackson, or George Lucas', sub: 'Blockbuster world-builders and sci-fi/fantasy pioneers.', test: m => ['James Cameron', 'Peter Jackson', 'George Lucas'].includes(m.d) },
+      { id: 'dir_women', cat: 'director', title: 'Name a movie directed by Greta Gerwig, Sofia Coppola, Kathryn Bigelow, Céline Sciamma, or Chloé Zhao', sub: 'Acclaimed films from five celebrated modern auteurs.', test: m => ['Greta Gerwig', 'Sofia Coppola', 'Kathryn Bigelow', 'Celine Sciamma', 'Céline Sciamma', 'Chloe Zhao', 'Chloé Zhao'].includes(m.d) },
+
+      // --- TITLE & WORDPLAY CHALLENGES ---
+      { id: 'one_word_2000plus', cat: 'title', title: 'Name a one-word movie title from 2000 or later', sub: 'No spaces in the IMDb title, released in 2000+ (e.g. Parasite, Coco).', test: m => m.t && !m.t.trim().includes(' ') && m.y >= 2000 },
+      { id: 'one_word_pre2000', cat: 'title', title: 'Name a one-word movie title from before 2000', sub: 'Single-word titles from 1999 or earlier (e.g. Jaws, Alien, Fargo).', test: m => m.t && !m.t.trim().includes(' ') && m.y && m.y < 2000 },
+      { id: 'two_word_title', cat: 'title', title: 'Name a movie with an exact two-word title', sub: 'Exactly two words in the IMDb title (e.g. Fight Club, Toy Story).', test: m => m.t && m.t.trim().split(/\s+/).length === 2 },
+      { id: 'long_title_4words', cat: 'title', title: 'Name a movie whose title has 5 or more words', sub: 'Long, memorable titles with at least five words.', test: m => m.t && m.t.trim().split(/\s+/).length >= 5 },
+      { id: 'title_number', cat: 'title', title: 'Name a movie whose title contains a number', sub: 'Digits in the IMDb title (e.g. 1917, 8 Mile, Se7en, Toy Story 2).', test: m => m.t && /\d/.test(m.t) },
+      { id: 'title_colon', cat: 'title', title: 'Name a movie whose title contains a colon (:)', sub: 'Subtitled sequels, epics, or chapters (e.g. Dune: Part Two).', test: m => m.t && m.t.includes(':') },
+      { id: 'title_starts_the', cat: 'title', title: 'Name a movie whose title starts with "The "', sub: 'Must begin with "The " on IMDb (e.g. The Shining, The Matrix).', test: m => m.t && /^the\s+/i.test(m.t.trim()) },
+      { id: 'title_starts_a', cat: 'title', title: 'Name a movie starting with the letter A', sub: 'IMDb title begins with A (e.g. Alien, Amadeus, Arrival).', test: m => m.t && /^a/i.test(m.t.trim()) },
+      { id: 'title_starts_s', cat: 'title', title: 'Name a movie starting with the letter S', sub: 'IMDb title begins with S (e.g. Shrek, Spotlight, Suspiria).', test: m => m.t && /^s/i.test(m.t.trim()) },
+      { id: 'title_starts_m', cat: 'title', title: 'Name a movie starting with the letter M', sub: 'IMDb title begins with M (e.g. Memento, Moonlight, Mulan).', test: m => m.t && /^m/i.test(m.t.trim()) },
+      { id: 'title_rare_letter', cat: 'title', title: 'Name a movie starting with J, K, Q, V, X, Y, or Z', sub: 'Rare starting letters on IMDb (e.g. Jaws, Knives Out, Zodiac).', test: m => m.t && /^[jkqvxyz]/i.test(m.t.trim()) },
+      { id: 'title_color', cat: 'title', title: 'Name a movie with a color in its title', sub: 'Red, Blue, Black, White, Green, Gold, Silver, Pink, etc.', test: m => m.t && COLOR_REGEX.test(m.t) },
+      { id: 'title_family', cat: 'title', title: 'Name a movie with a family word in its title', sub: 'Mother, Father, Son, Daughter, Brother, Sister, Boy, Girl, Family, etc.', test: m => m.t && FAMILY_REGEX.test(m.t) },
+      { id: 'title_time_word', cat: 'title', title: 'Name a movie with a time or season word in its title', sub: 'Night, Day, Midnight, Summer, Winter, Time, Tomorrow, Year, etc.', test: m => m.t && TIME_WORD_REGEX.test(m.t) },
+      { id: 'title_place_word', cat: 'title', title: 'Name a movie with a place or nature word in its title', sub: 'City, House, Room, Island, Sea, World, Moon, Star, Home, etc.', test: m => m.t && PLACE_WORD_REGEX.test(m.t) },
+      { id: 'title_alliteration', cat: 'title', title: 'Name a movie with alliteration in its title', sub: 'Two words in a row starting with the same letter (e.g. Mad Max, Dirty Dancing).', test: m => m.t && ALLITERATION_REGEX.test(m.t) },
+
+      // --- IMDb RATING & NICHE CHALLENGES ---
+      { id: 'high_rated_83', cat: 'rating', title: 'Name a movie rated 8.3 or higher on IMDb', sub: 'All-time acclaimed masterpieces sitting at 8.3+ on IMDb.', test: m => m.r >= 8.3 },
+      { id: 'classic_80', cat: 'rating', title: 'Name an 8.0+ IMDb movie released before 1985', sub: 'Timeless classics with an 8.0 or higher IMDb rating.', test: m => m.r >= 8.0 && m.y && m.y < 1985 },
+      { id: 'modern_80', cat: 'rating', title: 'Name an 8.0+ IMDb movie released in 2015 or later', sub: 'Modern acclaimed favorites rated 8.0 or above on IMDb.', test: m => m.r >= 8.0 && m.y && m.y >= 2015 },
+      { id: 'polarizing_under6', cat: 'rating', title: 'Name a guilty pleasure or flop rated under 6.0 on IMDb', sub: 'Any movie sitting below 6.0 on IMDb (with 1,000+ reviews).', test: m => m.r > 0 && m.r < 6.0 },
+      { id: 'cult_gem_75', cat: 'rating', title: 'Name a hidden gem rated 7.5+ with under 100K IMDb reviews', sub: 'Critically loved films that flew under the mainstream radar.', test: m => m.r >= 7.5 && m.v < 100000 },
+      { id: 'ultra_niche_25k', cat: 'rating', title: 'Name a deep-cut movie with under 25,000 IMDb reviews', sub: 'True cinephile territory — any valid film with 1K–25K reviews.', test: m => m.v >= 1000 && m.v < 25000 }
     ];
 
     // =========================================================================
@@ -1338,36 +824,311 @@
     // =========================================================================
     let MOVIES = [];
     let isExternalCatalog = false;
+    let ELIGIBLE_PROMPTS = [];
     let titleIndexExact = new Map();
     let titleIndexCompact = new Map();
     let titleIndexPrefix = new Map();
     let fuzzyBuckets = new Map();
 
+    // =========================================================================
+    // 3B. PROCEDURAL PROMPT GENERATOR (KRILLION-STYLE 1,000+ VERIFIED PROMPTS)
+    // =========================================================================
+    const DYNAMIC_GENRES = [
+      'Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime',
+      'Documentary', 'Drama', 'Family', 'Fantasy', 'Horror', 'Music',
+      'Musical', 'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western'
+    ];
+
+    const TITLE_KEYWORDS = [
+      'love', 'night', 'dark', 'dead', 'king', 'queen', 'last', 'house', 'blood',
+      'city', 'world', 'man', 'woman', 'girl', 'boy', 'star', 'moon', 'fire',
+      'shadow', 'secret', 'lost', 'american', 'little', 'big', 'good', 'bad',
+      'wild', 'christmas', 'summer', 'winter', 'game', 'story', 'dream', 'heart',
+      'ghost', 'devil', 'angel', 'doctor', 'princess', 'monster', 'vampire',
+      'dragon', 'wolf', 'dog', 'road', 'island', 'murder', 'death', 'gold',
+      'black', 'red', 'white', 'blue', 'green', 'space', 'time', 'life', 'day',
+      'new', 'first', 'final', 'sweet', 'war', 'home', 'street', 'school', 'high',
+      'king', 'brother', 'sister', 'mother', 'father', 'son', 'daughter', 'baby',
+      'magic', 'crazy', 'perfect', 'kill', 'killer', 'run', 'escape', 'return',
+      'wedding', 'party', 'king', 'prince', 'captain', 'agent', 'super', 'paris',
+      'new york', 'london', 'tokyo', 'hell', 'heaven', 'soul', 'eye', 'king'
+    ];
+    const UNIQUE_KEYWORDS = [...new Set(TITLE_KEYWORDS)];
+    const SINGLE_WORD_KEYWORDS = new Set(UNIQUE_KEYWORDS.filter(w => !w.includes(' ')));
+
+    function bumpStat(map, key, isKnown) {
+      let s = map.get(key);
+      if (!s) {
+        s = { total: 0, known: 0 };
+        map.set(key, s);
+      }
+      s.total++;
+      if (isKnown) s.known++;
+    }
+
+    function capitalizeWord(w) {
+      return w.replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function articleFor(word) {
+      return /^[aeiou]/i.test(word) ? 'an' : 'a';
+    }
+
+    function escapeRegex(str) {
+      return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function buildDynamicPrompts(movies) {
+      const yearStats = new Map();
+      const genreDecadeStats = new Map();
+      const genreLetterStats = new Map();
+      const decadeLetterStats = new Map();
+      const wordStats = new Map();
+      const dirStats = new Map();
+      const genreShortStats = new Map();
+      const genreLongStats = new Map();
+      const genreRatedStats = new Map();
+      const genreOneWordStats = new Map();
+
+      const allowedGenres = new Set(DYNAMIC_GENRES);
+
+      // Single fast pass over all movies (<30ms even for 65,000+ films)
+      for (let i = 0; i < movies.length; i++) {
+        const m = movies[i];
+        const isKnown = (m.v || 0) >= 50000;
+        const y = m.y;
+        const decade = y ? Math.floor(y / 10) * 10 : null;
+        const titleTrim = (m.t || '').trim();
+        const firstChar = titleTrim ? titleTrim[0].toUpperCase() : '';
+        const isAlpha = firstChar >= 'A' && firstChar <= 'Z';
+        const isOneWord = titleTrim.length > 0 && !titleTrim.includes(' ');
+
+        if (y && y >= 1960 && y <= 2026) {
+          bumpStat(yearStats, y, isKnown);
+        }
+
+        if (decade && decade >= 1950 && decade <= 2020 && isAlpha) {
+          bumpStat(decadeLetterStats, `${decade}|${firstChar}`, isKnown);
+        }
+
+        if (m.d) {
+          bumpStat(dirStats, m.d, isKnown);
+        }
+
+        if (m.g && m.g.length) {
+          for (let gIdx = 0; gIdx < m.g.length; gIdx++) {
+            const g = m.g[gIdx];
+            if (!allowedGenres.has(g)) continue;
+            if (decade && decade >= 1950 && decade <= 2020) {
+              bumpStat(genreDecadeStats, `${g}|${decade}`, isKnown);
+            }
+            if (isAlpha) {
+              bumpStat(genreLetterStats, `${g}|${firstChar}`, isKnown);
+            }
+            if (m.m && m.m > 45 && m.m < 95) {
+              bumpStat(genreShortStats, g, isKnown);
+            }
+            if (m.m && m.m >= 135) {
+              bumpStat(genreLongStats, g, isKnown);
+            }
+            if (m.r >= 7.5) {
+              bumpStat(genreRatedStats, g, isKnown);
+            }
+            if (isOneWord) {
+              bumpStat(genreOneWordStats, g, isKnown);
+            }
+          }
+        }
+
+        // Tokenize title words once for keyword prompts
+        if (titleTrim) {
+          const lower = titleTrim.toLowerCase();
+          const words = lower.match(/[a-z]+/g);
+          if (words) {
+            const seenInTitle = new Set();
+            for (let w = 0; w < words.length; w++) {
+              const tok = words[w];
+              if (SINGLE_WORD_KEYWORDS.has(tok) && !seenInTitle.has(tok)) {
+                seenInTitle.add(tok);
+                bumpStat(wordStats, tok, isKnown);
+              }
+            }
+          }
+          if (lower.includes('new york')) {
+            bumpStat(wordStats, 'new york', isKnown);
+          }
+        }
+      }
+
+      const generated = [];
+      const minTotal = isExternalCatalog ? 15 : 6;
+      const minKnown = isExternalCatalog ? 4 : 2;
+
+      // 1. Exact Release Years (e.g. "Name a movie released in 1999")
+      for (const [yr, st] of yearStats.entries()) {
+        if (st.total >= minTotal && st.known >= minKnown) {
+          generated.push({
+            id: `dyn_year_${yr}`,
+            cat: 'dyn_year',
+            title: `Name a movie released in ${yr}`,
+            sub: `Any feature film released in the year ${yr} on IMDb.`,
+            test: m => m.y === yr
+          });
+        }
+      }
+
+      // 2. Genre × Decade (e.g. "Name a Horror movie from the 1980s")
+      for (const [key, st] of genreDecadeStats.entries()) {
+        if (st.total >= minTotal && st.known >= minKnown) {
+          const [g, decStr] = key.split('|');
+          const dec = parseInt(decStr, 10);
+          generated.push({
+            id: `dyn_gd_${g}_${dec}`,
+            cat: 'dyn_genre_decade',
+            title: `Name ${articleFor(g)} ${g} movie from the ${dec}s`,
+            sub: `Any IMDb ${g} film released between ${dec} and ${dec + 9}.`,
+            test: m => m.g.includes(g) && m.y >= dec && m.y <= dec + 9
+          });
+        }
+      }
+
+      // 3. Genre × Starting Letter (e.g. "Name a Thriller starting with the letter S")
+      for (const [key, st] of genreLetterStats.entries()) {
+        if (st.total >= (isExternalCatalog ? 18 : 6) && st.known >= minKnown) {
+          const [g, ch] = key.split('|');
+          generated.push({
+            id: `dyn_gl_${g}_${ch}`,
+            cat: 'dyn_genre_letter',
+            title: `Name ${articleFor(g)} ${g} movie starting with the letter ${ch}`,
+            sub: `IMDb title begins with "${ch}" and is listed under ${g}.`,
+            test: m => m.g.includes(g) && m.t && m.t.trim().toUpperCase().startsWith(ch)
+          });
+        }
+      }
+
+      // 4. Decade × Starting Letter (e.g. "Name a 1990s movie starting with the letter B")
+      for (const [key, st] of decadeLetterStats.entries()) {
+        if (st.total >= (isExternalCatalog ? 20 : 6) && st.known >= minKnown) {
+          const [decStr, ch] = key.split('|');
+          const dec = parseInt(decStr, 10);
+          generated.push({
+            id: `dyn_dl_${dec}_${ch}`,
+            cat: 'dyn_decade_letter',
+            title: `Name a ${dec}s movie starting with the letter ${ch}`,
+            sub: `Released between ${dec} and ${dec + 9}, starting with "${ch}".`,
+            test: m => m.y >= dec && m.y <= dec + 9 && m.t && m.t.trim().toUpperCase().startsWith(ch)
+          });
+        }
+      }
+
+      // 5. Title Keyword Prompts (e.g. 'Name a movie with the word "Night" in its title')
+      for (const [word, st] of wordStats.entries()) {
+        if (st.total >= (isExternalCatalog ? 15 : 5) && st.known >= minKnown) {
+          const label = capitalizeWord(word);
+          const rx = new RegExp(`\\b${escapeRegex(word)}\\b`, 'i');
+          generated.push({
+            id: `dyn_word_${word.replace(/\s+/g, '_')}`,
+            cat: 'dyn_keyword',
+            title: `Name a movie with "${label}" in its title`,
+            sub: `The IMDb title must contain the word "${label}".`,
+            test: m => m.t && rx.test(m.t)
+          });
+        }
+      }
+
+      // 6. Individual Director Spotlights (auto-discovered from IMDb!)
+      const minDirTotal = isExternalCatalog ? 7 : 4;
+      const minDirKnown = isExternalCatalog ? 3 : 2;
+      for (const [dir, st] of dirStats.entries()) {
+        if (st.total >= minDirTotal && st.known >= minDirKnown) {
+          generated.push({
+            id: `dyn_dir_${dir.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+            cat: 'dyn_director',
+            title: `Name a movie directed by ${dir}`,
+            sub: `Any feature film credited to director ${dir} on IMDb.`,
+            test: m => m.d === dir
+          });
+        }
+      }
+
+      // 7. Genre × Short Runtime (<95 min)
+      for (const [g, st] of genreShortStats.entries()) {
+        if (st.total >= minTotal && st.known >= minKnown) {
+          generated.push({
+            id: `dyn_short_${g}`,
+            cat: 'dyn_runtime',
+            title: `Name ${articleFor(g)} ${g} movie under 95 minutes`,
+            sub: `A lean ${g} feature film with an IMDb runtime under 95 minutes.`,
+            test: m => m.g.includes(g) && m.m && m.m > 45 && m.m < 95
+          });
+        }
+      }
+
+      // 8. Genre × Long Runtime (135+ min)
+      for (const [g, st] of genreLongStats.entries()) {
+        if (st.total >= minTotal && st.known >= minKnown) {
+          generated.push({
+            id: `dyn_long_${g}`,
+            cat: 'dyn_runtime',
+            title: `Name ${articleFor(g)} ${g} movie 135 minutes or longer`,
+            sub: `An epic ${g} movie lasting at least 2 hours 15 minutes.`,
+            test: m => m.g.includes(g) && m.m && m.m >= 135
+          });
+        }
+      }
+
+      // 9. Genre × High Rating (7.5+) & One-Word Title × Genre
+      for (const [g, st] of genreRatedStats.entries()) {
+        if (st.total >= minTotal && st.known >= minKnown) {
+          generated.push({
+            id: `dyn_rated_${g}`,
+            cat: 'dyn_rating',
+            title: `Name ${articleFor(g)} ${g} movie rated 7.5+ on IMDb`,
+            sub: `Critically acclaimed ${g} films sitting at 7.5 or higher.`,
+            test: m => m.g.includes(g) && m.r >= 7.5
+          });
+        }
+      }
+
+      for (const [g, st] of genreOneWordStats.entries()) {
+        if (st.total >= (isExternalCatalog ? 15 : 5) && st.known >= minKnown) {
+          generated.push({
+            id: `dyn_oneword_${g}`,
+            cat: 'dyn_oneword',
+            title: `Name a one-word ${g} movie`,
+            sub: `Single-word IMDb title (no spaces) listed under ${g}.`,
+            test: m => m.g.includes(g) && m.t && !m.t.trim().includes(' ')
+          });
+        }
+      }
+
+      return generated;
+    }
+
+    function rebuildEligiblePrompts() {
+      const baseEligible = PROMPTS.filter(p => MOVIES.filter(m => p.test(m)).length >= 8);
+      const dynamicPrompts = buildDynamicPrompts(MOVIES);
+      ELIGIBLE_PROMPTS = [...baseEligible, ...dynamicPrompts];
+    }
+
     function normalizeTitle(str) {
       if (!str) return '';
-      let s = String(str)
+      return String(str)
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .replace(/&/g, ' and ')
-        .replace(/\bpt\.?\b/g, 'part')
-        .replace(/\bvol\.?\b/g, 'volume')
-        .replace(/\bdr\.?\b/g, 'doctor')
-        .replace(/\bmr\.?\b/g, 'mister')
-        .replace(/\bmrs\.?\b/g, 'missus')
-        .replace(/\bst\.?\b/g, 'saint')
         .replace(/['’`]/g, '')
-        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/\b(ii|iii|iv|vi|vii|viii|ix)\b/g, m => ({
+          ii: '2', iii: '3', iv: '4', vi: '6', vii: '7', viii: '8', ix: '9'
+        }[m]))
+        .replace(/\bpt\b/g, 'part')
+        .replace(/\bdr\b/g, 'doctor')
+        .replace(/\bmr\b/g, 'mister')
+        .replace(/\bvs\b/g, 'versus')
         .replace(/\s+/g, ' ')
         .trim();
-
-      // Normalize trailing/standalone Roman numerals (II-VI) to digits
-      s = s
-        .replace(/\bii\b/g, '2')
-        .replace(/\biii\b/g, '3')
-        .replace(/\biv\b/g, '4')
-        .replace(/\bvi\b/g, '6');
-      return s;
     }
 
     function stripLeadingArticle(norm) {
@@ -1628,13 +1389,14 @@
       MOVIES = loaded;
       isExternalCatalog = true;
       buildSearchIndex(MOVIES);
+      rebuildEligiblePrompts();
       updateCatalogBadges();
 
       // Refresh current valid pool if a screening is open
       if (currentPrompt) {
         currentValidPool = MOVIES.filter(m => currentPrompt.test(m));
       }
-      showToast(`Loaded ${MOVIES.length.toLocaleString()} IMDb films!`);
+      showToast(`Loaded ${MOVIES.length.toLocaleString()} IMDb films & ${ELIGIBLE_PROMPTS.length.toLocaleString()} prompts!`);
     }
 
     function handleJsonFileUpload(event) {
@@ -1662,72 +1424,16 @@
       const pill = document.getElementById('catalogPill');
       const footer = document.getElementById('archiveCountFooter');
       const countStr = MOVIES.length.toLocaleString();
+      const promptCountStr = ELIGIBLE_PROMPTS.length.toLocaleString();
       if (pill) {
         pill.textContent = isExternalCatalog
           ? `Full IMDb: ${countStr} films`
           : `Archive: ${countStr} films`;
       }
       if (footer) {
-        footer.textContent = `Velvet Reel • ${countStr} IMDb Films • No Hints • Smart Typo-Forgiving Matcher`;
+        footer.textContent = `Velvet Reel • ${countStr} IMDb Films • ${promptCountStr} Unique Questions • Typo-Forgiving Matcher`;
       }
     }
-
-    // =========================================================================
-    // 4. DIVERSE, SHARP IMDb QUIZ PROMPTS (LESS OVERLAP, MORE STRATEGY)
-    // =========================================================================
-    const PROMPTS = [
-      // Specific Genre + Era intersections (prevent one movie from fitting everything)
-      { id: 'scifi_pre2000', title: 'Name a Sci-Fi movie released before 2000', sub: 'Classic 20th-century sci-fi from the 1920s through 1999.', test: m => m.g.includes('Sci-Fi') && m.y && m.y < 2000 },
-      { id: 'scifi_2000s', title: 'Name a Sci-Fi movie from 2000 or later', sub: '21st-century sci-fi, AI, space, or dystopian films.', test: m => m.g.includes('Sci-Fi') && m.y && m.y >= 2000 },
-      { id: 'horror_pre2000', title: 'Name a Horror movie released before 2000', sub: 'Classic slashers, gothic dread, or 20th-century horror.', test: m => m.g.includes('Horror') && m.y && m.y < 2000 },
-      { id: 'horror_2000s', title: 'Name a Horror movie from 2000 or later', sub: 'Modern horror, elevated dread, or 21st-century scares.', test: m => m.g.includes('Horror') && m.y && m.y >= 2000 },
-      { id: 'comedy_80s90s', title: 'Name a Comedy from the 1980s or 1990s', sub: 'Any Comedy film released between 1980 and 1999.', test: m => m.g.includes('Comedy') && m.y >= 1980 && m.y <= 1999 },
-      { id: 'comedy_2000s', title: 'Name a Comedy from the 2000s (2000–2009)', sub: 'Comedies, satires, or rom-coms from 2000 to 2009.', test: m => m.g.includes('Comedy') && m.y >= 2000 && m.y <= 2009 },
-      { id: 'comedy_2010plus', title: 'Name a Comedy from 2010 or later', sub: 'Modern comedies, dramedies, or dark comedies (2010+).', test: m => m.g.includes('Comedy') && m.y >= 2010 },
-      { id: 'crime_pre2000', title: 'Name a Crime movie released before 2000', sub: 'Mob epics, classic noir, or 20th-century crime thrillers.', test: m => m.g.includes('Crime') && m.y && m.y < 2000 },
-      { id: 'crime_2000plus', title: 'Name a Crime movie from 2000 or later', sub: 'Modern detective stories, neo-noir, or heist thrillers.', test: m => m.g.includes('Crime') && m.y && m.y >= 2000 },
-      { id: 'romance_2000plus', title: 'Name a Romance movie from 2000 or later', sub: '21st-century love stories, rom-coms, or romantic dramas.', test: m => m.g.includes('Romance') && m.y && m.y >= 2000 },
-      { id: 'drama_2020s', title: 'Name a Drama released in the 2020s', sub: 'Any Drama film from 2020 to today.', test: m => m.g.includes('Drama') && m.y >= 2020 },
-      { id: 'action_2010plus', title: 'Name an Action movie from 2010 or later', sub: 'High-octane blockbusters, martial arts, or modern action.', test: m => m.g.includes('Action') && m.y >= 2010 },
-
-      // Distinct Genre & Sub-genre Spotlights
-      { id: 'musical', title: 'Name a Musical or Music movie', sub: 'Stage musicals, Disney musicals, rock operas, or music biopics.', test: m => m.g.includes('Musical') || m.g.includes('Music') },
-      { id: 'western', title: 'Name a Western or Neo-Western', sub: 'Frontier duels, outlaws, spaghetti Westerns, or modern Westerns.', test: m => m.g.includes('Western') },
-      { id: 'sport', title: 'Name a Sports movie', sub: 'Boxing, racing, basketball, hockey, wrestling, or underdog teams.', test: m => m.g.includes('Sport') },
-      { id: 'war', title: 'Name a War movie', sub: 'Frontline epics, anti-war dramas, or wartime survival.', test: m => m.g.includes('War') },
-      { id: 'biopic', title: 'Name a Biography (Biopic) movie', sub: 'True stories centered on real historical or cultural figures.', test: m => m.g.includes('Biography') },
-      { id: 'noir_mystery', title: 'Name a Film-Noir or Detective Mystery', sub: 'Classic Film-Noir or twisty Mystery whodunits.', test: m => m.g.includes('Film-Noir') || m.g.includes('Mystery') },
-      { id: 'fantasy_non_anim', title: 'Name a Live-Action Fantasy movie', sub: 'Fantasy films that are NOT animated (magic, myths, or fairy tales).', test: m => m.g.includes('Fantasy') && !m.g.includes('Animation') },
-
-      // Animation Split (so Pixar/Disney/Ghibli/Indie each get their own spotlight)
-      { id: 'pixar', title: 'Name a Pixar movie', sub: 'Feature films produced by Pixar Animation Studios.', test: m => m.tags && m.tags.includes('pix') },
-      { id: 'ghibli_anime', title: 'Name a Studio Ghibli or Japanese Anime film', sub: 'Miyazaki, Takahata, Shinkai, Kon, Hosoda, or cult anime.', test: m => m.tags && (m.tags.includes('ghi') || m.tags.includes('ani')) },
-      { id: 'anim_indie_other', title: 'Name an Animated film NOT from Pixar or Disney', sub: 'DreamWorks, Ghibli, stop-motion, Cartoon Saloon, or indie animation.', test: m => m.g.includes('Animation') && !(m.tags && (m.tags.includes('pix') || m.tags.includes('dis'))) },
-      { id: 'disney', title: 'Name a Disney movie', sub: 'Walt Disney Animation, Pixar, Disney Channel, or Disney live-action.', test: m => m.tags && m.tags.includes('dis') },
-
-      // Era & Runtime Constraints (tightened so they don't overlap constantly)
-      { id: 'classic_pre1965', title: 'Name a classic movie from before 1965', sub: 'Golden Age Hollywood, silent classics, or early world cinema.', test: m => m.y && m.y < 1965 },
-      { id: 'era_70s', title: 'Name a movie released in the 1970s', sub: 'New Hollywood, 70s cult classics, or international gems (1970–1979).', test: m => m.y >= 1970 && m.y <= 1979 },
-      { id: 'short_comedy_anim', title: 'Name a feature film under 90 minutes', sub: 'Tight, punchy movies with an IMDb runtime under 90 minutes.', test: m => m.m && m.m > 45 && m.m < 90 },
-      { id: 'epic_165', title: 'Name an epic movie over 165 minutes', sub: 'True cinema marathons lasting 2 hours 45 minutes or longer.', test: m => m.m && m.m >= 165 },
-
-      // Curated Themes & Studios
-      { id: 'best_pic', title: 'Name an Academy Award Best Picture winner', sub: 'Oscar Best Picture winners across cinema history.', test: m => m.tags && m.tags.includes('bp') },
-      { id: 'a24', title: 'Name an A24 movie', sub: 'Indie darlings, elevated horror, or Oscar winners from A24.', test: m => m.tags && m.tags.includes('a24') },
-      { id: 'space', title: 'Name a movie set in Outer Space', sub: 'Astronauts, starships, alien planets, or space operas.', test: m => m.tags && m.tags.includes('spc') },
-      { id: 'time_travel', title: 'Name a Time Travel or Time Loop movie', sub: 'Changing history, repeating the same day, or bending time.', test: m => m.tags && m.tags.includes('tim') },
-      { id: 'heist', title: 'Name a Heist or Con-Artist movie', sub: 'Vaults, elaborate stings, or high-stakes robberies.', test: m => m.tags && m.tags.includes('hei') },
-      { id: 'superhero', title: 'Name a Superhero movie', sub: 'Marvel, DC, Spider-Verse, or animated superhero films.', test: m => m.tags && m.tags.includes('sh') },
-      { id: 'intl_2000plus', title: 'Name a non-English movie from 2000 or later', sub: '21st-century world cinema from Korea, Japan, Europe, or Latin America.', test: m => m.tags && m.tags.includes('int') && m.y >= 2000 },
-      { id: 'intl_pre2000', title: 'Name a classic non-English movie (before 2000)', sub: 'World cinema classics released before the year 2000.', test: m => m.tags && m.tags.includes('int') && m.y < 2000 },
-
-      // Fun Structural & Rating Challenges
-      { id: 'one_word_2000plus', title: 'Name a one-word movie title from 2000 or later', sub: 'No spaces in the IMDb title, released in 2000+ (e.g. Parasite, Coco).', test: m => m.t && !m.t.trim().includes(' ') && m.y >= 2000 },
-      { id: 'title_number', title: 'Name a movie whose title contains a number', sub: 'Digits in the IMDb title (e.g. 1917, 8 Mile, Se7en, Toy Story 2).', test: m => /\d/.test(m.t) },
-      { id: 'high_rated_83', title: 'Name a movie rated 8.3 or higher on IMDb', sub: 'All-time acclaimed masterpieces sitting at 8.3+ on IMDb.', test: m => m.r >= 8.3 },
-      { id: 'auteur_four', title: 'Name a movie directed by Spielberg, Nolan, Scorsese, or Tarantino', sub: 'Any feature film directed by one of these four icons.', test: m => ['Steven Spielberg', 'Christopher Nolan', 'Martin Scorsese', 'Quentin Tarantino'].includes(m.d) },
-      { id: 'cult_gem_75', title: 'Name a hidden gem rated 7.5+ with under 100K IMDb reviews', sub: 'Critically loved films that flew under the mainstream radar.', test: m => m.r >= 7.5 && m.v < 100000 }
-    ];
 
     // =========================================================================
     // 5. GAME ENGINE, RARITY SCORING & 30-SECOND TIMER
@@ -1772,18 +1478,35 @@
     }
 
     function getEligiblePrompts() {
-      return PROMPTS.filter(p => MOVIES.filter(m => p.test(m)).length >= 8);
+      return ELIGIBLE_PROMPTS.length ? ELIGIBLE_PROMPTS : PROMPTS;
     }
 
     function buildDailyPrompts() {
       const eligible = getEligiblePrompts();
       const rng = seededRandom('velvet-reel-' + getTodayKey());
-      const pool = [...eligible];
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
+
+      // Group by category so Daily Feature picks 5 genuinely distinct question styles
+      const byCat = new Map();
+      for (const p of eligible) {
+        const c = p.cat || 'other';
+        if (!byCat.has(c)) byCat.set(c, []);
+        byCat.get(c).push(p);
       }
-      return pool.slice(0, DAILY_ROUNDS);
+
+      const cats = [...byCat.keys()];
+      for (let i = cats.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [cats[i], cats[j]] = [cats[j], cats[i]];
+      }
+
+      const picked = [];
+      for (const c of cats) {
+        if (picked.length >= DAILY_ROUNDS) break;
+        const list = byCat.get(c);
+        const choice = list[Math.floor(rng() * list.length)];
+        picked.push(choice);
+      }
+      return picked;
     }
 
     function pickEndlessPrompt() {
@@ -1793,7 +1516,18 @@
         usedEndlessIds.clear();
         remaining = eligible;
       }
-      const chosen = remaining[Math.floor(Math.random() * remaining.length)];
+
+      // Pick a random category first so letter/year prompts don't drown out curated & theme prompts
+      const byCat = new Map();
+      for (const p of remaining) {
+        const c = p.cat || 'other';
+        if (!byCat.has(c)) byCat.set(c, []);
+        byCat.get(c).push(p);
+      }
+      const cats = [...byCat.keys()];
+      const randomCat = cats[Math.floor(Math.random() * cats.length)];
+      const catPool = byCat.get(randomCat);
+      const chosen = catPool[Math.floor(Math.random() * catPool.length)];
       usedEndlessIds.add(chosen.id);
       return chosen;
     }
@@ -2506,6 +2240,7 @@
       updateSoundIcons();
       MOVIES = expandBuiltInMovies();
       buildSearchIndex(MOVIES);
+      rebuildEligiblePrompts();
       updateCatalogBadges();
       switchMode('daily');
 
@@ -2515,6 +2250,10 @@
         if (resp.ok) {
           const data = await resp.json();
           loadExternalMoviesArray(data);
+          if (phase === 'ready') {
+            dailyPrompts = buildDailyPrompts();
+            currentPrompt = mode === 'daily' ? dailyPrompts[0] : pickEndlessPrompt();
+          }
           renderStage();
         }
       } catch (e) {
