@@ -1,123 +1,148 @@
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+name: Build IMDb 1000+ Archive & Deploy Velvet Reel
 
-  - name: Setup Python
-    uses: actions/setup-python@v5
-    with:
-      python-version: "3.11"
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
 
-  - name: Build movies.json from official IMDb datasets (>= 1,000 votes)
-    run: |
-      python3 - << 'EOF'
-      import csv
-      import gzip
-      import json
-      import os
-      import shutil
-      import urllib.request
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
-      MIN_VOTES = 1000
-      URLS = {
-          "ratings": "https://datasets.imdbws.com/title.ratings.tsv.gz",
-          "basics": "https://datasets.imdbws.com/title.basics.tsv.gz",
-          "crew": "https://datasets.imdbws.com/title.crew.tsv.gz",
-          "names": "https://datasets.imdbws.com/name.basics.tsv.gz",
-      }
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
-      def stream_tsv(url):
-          req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-          resp = urllib.request.urlopen(req)
-          return csv.DictReader(
-              (line.decode("utf-8") for line in gzip.GzipFile(fileobj=resp)),
-              delimiter="\t",
-              quoting=csv.QUOTE_NONE,
-          )
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
 
-      print("1/4 Downloading IMDb ratings...")
-      ratings = {}
-      for row in stream_tsv(URLS["ratings"]):
-          votes = int(row["numVotes"])
-          if votes >= MIN_VOTES:
-              ratings[row["tconst"]] = (float(row["averageRating"]), votes)
-      print(f"Found {len(ratings):,} titles with >= {MIN_VOTES} votes.")
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      print("2/4 Matching movies & TV movies from title.basics...")
-      movies_by_id = {}
-      for row in stream_tsv(URLS["basics"]):
-          tid = row["tconst"]
-          if tid not in ratings:
-              continue
-          if row["titleType"] not in ("movie", "tvMovie") or row["isAdult"] != "0":
-              continue
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-          rating, votes = ratings[tid]
-          year = int(row["startYear"]) if row["startYear"].isdigit() else None
-          runtime = int(row["runtimeMinutes"]) if row["runtimeMinutes"].isdigit() else None
-          genres = [] if row["genres"] == "\\N" else row["genres"].split(",")
+      - name: Build movies.json from official IMDb datasets (>= 1,000 votes)
+        run: |
+          python3 - << 'EOF'
+          import csv
+          import gzip
+          import json
+          import os
+          import shutil
+          import urllib.request
 
-          entry = {
-              "t": row["primaryTitle"],
-              "y": year,
-              "m": runtime,
-              "r": rating,
-              "v": votes,
-              "g": genres,
+          MIN_VOTES = 1000
+          URLS = {
+              "ratings": "https://datasets.imdbws.com/title.ratings.tsv.gz",
+              "basics": "https://datasets.imdbws.com/title.basics.tsv.gz",
+              "crew": "https://datasets.imdbws.com/title.crew.tsv.gz",
+              "names": "https://datasets.imdbws.com/name.basics.tsv.gz",
           }
-          if row["originalTitle"] and row["originalTitle"] != row["primaryTitle"]:
-              entry["o"] = row["originalTitle"]
-          movies_by_id[tid] = entry
-      print(f"Matched {len(movies_by_id):,} movies & TV movies.")
 
-      print("3/4 Matching directors from title.crew...")
-      director_ids_needed = set()
-      movie_director_id = {}
-      for row in stream_tsv(URLS["crew"]):
-          tid = row["tconst"]
-          if tid not in movies_by_id:
-              continue
-          directors = row["directors"]
-          if directors and directors != "\\N":
-              first_dir = directors.split(",")[0]
-              movie_director_id[tid] = first_dir
-              director_ids_needed.add(first_dir)
+          def stream_tsv(url):
+              req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+              resp = urllib.request.urlopen(req)
+              return csv.DictReader(
+                  (line.decode("utf-8") for line in gzip.GzipFile(fileobj=resp)),
+                  delimiter="\t",
+                  quoting=csv.QUOTE_NONE,
+              )
 
-      print("4/4 Resolving director names from name.basics...")
-      director_names = {}
-      for row in stream_tsv(URLS["names"]):
-          nid = row["nconst"]
-          if nid in director_ids_needed:
-              director_names[nid] = row["primaryName"]
+          print("1/4 Downloading IMDb ratings...")
+          ratings = {}
+          for row in stream_tsv(URLS["ratings"]):
+              votes = int(row["numVotes"])
+              if votes >= MIN_VOTES:
+                  ratings[row["tconst"]] = (float(row["averageRating"]), votes)
+          print(f"Found {len(ratings):,} titles with >= {MIN_VOTES} votes.")
 
-      for tid, nid in movie_director_id.items():
-          name = director_names.get(nid)
-          if name:
-              movies_by_id[tid]["d"] = name
+          print("2/4 Matching movies & TV movies from title.basics...")
+          movies_by_id = {}
+          for row in stream_tsv(URLS["basics"]):
+              tid = row["tconst"]
+              if tid not in ratings:
+                  continue
+              if row["titleType"] not in ("movie", "tvMovie") or row["isAdult"] != "0":
+                  continue
 
-      movies = sorted(movies_by_id.values(), key=lambda x: x["v"], reverse=True)
+              rating, votes = ratings[tid]
+              year = int(row["startYear"]) if row["startYear"].isdigit() else None
+              runtime = int(row["runtimeMinutes"]) if row["runtimeMinutes"].isdigit() else None
+              genres = [] if row["genres"] == "\\N" else row["genres"].split(",")
 
-      os.makedirs("_site", exist_ok=True)
-      with open("_site/movies.json", "w", encoding="utf-8") as f:
-          json.dump(movies, f, ensure_ascii=False, separators=(",", ":"))
+              entry = {
+                  "t": row["primaryTitle"],
+                  "y": year,
+                  "m": runtime,
+                  "r": rating,
+                  "v": votes,
+                  "g": genres,
+              }
+              if row["originalTitle"] and row["originalTitle"] != row["primaryTitle"]:
+                  entry["o"] = row["originalTitle"]
+              movies_by_id[tid] = entry
+          print(f"Matched {len(movies_by_id):,} movies & TV movies.")
 
-      if os.path.exists("index.html"):
-          shutil.copy("index.html", "_site/index.html")
-      elif os.path.exists("velvet-reel.html"):
-          shutil.copy("velvet-reel.html", "_site/index.html")
-      else:
-          raise FileNotFoundError("Place index.html (or velvet-reel.html) in the repo root!")
+          print("3/4 Matching directors from title.crew...")
+          director_ids_needed = set()
+          movie_director_id = {}
+          for row in stream_tsv(URLS["crew"]):
+              tid = row["tconst"]
+              if tid not in movies_by_id:
+                  continue
+              directors = row["directors"]
+              if directors and directors != "\\N":
+                  first_dir = directors.split(",")[0]
+                  movie_director_id[tid] = first_dir
+                  director_ids_needed.add(first_dir)
 
-      print(f"Done! Wrote {len(movies):,} movies to _site/movies.json")
-      EOF
+          print("4/4 Resolving director names from name.basics...")
+          director_names = {}
+          for row in stream_tsv(URLS["names"]):
+              nid = row["nconst"]
+              if nid in director_ids_needed:
+                  director_names[nid] = row["primaryName"]
 
-  - name: Setup Pages
-    uses: actions/configure-pages@v5
+          for tid, nid in movie_director_id.items():
+              name = director_names.get(nid)
+              if name:
+                  movies_by_id[tid]["d"] = name
 
-  - name: Upload artifact
-    uses: actions/upload-pages-artifact@v3
-    with:
-      path: "_site"
+          movies = sorted(movies_by_id.values(), key=lambda x: x["v"], reverse=True)
 
-  - name: Deploy to GitHub Pages
-    id: deployment
-    uses: actions/deploy-pages@v4
+          os.makedirs("_site", exist_ok=True)
+          with open("_site/movies.json", "w", encoding="utf-8") as f:
+              json.dump(movies, f, ensure_ascii=False, separators=(",", ":"))
+
+          if os.path.exists("index.html"):
+              shutil.copy("index.html", "_site/index.html")
+          elif os.path.exists("velvet-reel.html"):
+              shutil.copy("velvet-reel.html", "_site/index.html")
+          else:
+              raise FileNotFoundError("Place index.html (or velvet-reel.html) in the repo root!")
+
+          print(f"Done! Wrote {len(movies):,} movies to _site/movies.json")
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
